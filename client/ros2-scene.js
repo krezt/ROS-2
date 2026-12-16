@@ -1,3 +1,4 @@
+import { translate } from './i18n.js';
 import { SIDE, TARGET_TYPE, LIFE_STATE } from '../src/constants.js';
 import { createTeamBattleState, abilityIntent } from '../src/playtest-harness.js';
 import { getArchetype, createRosterAbilityDeclaration, ROSTER_IDS } from '../src/roster.js';
@@ -517,7 +518,7 @@ export class RosBattleScene extends Phaser.Scene {
       sprite=this.add.sprite(0,20,manifest.textureKey).setOrigin(.5,1).setScale(manifest.renderScale??2.0);
       sprite.play(animationKey(unit.archetypeId,'idle',facing));
     }
-    const name=this.add.text(0,animated?-64:-2,unit.archetypeId,{fontFamily:'monospace',fontSize:animated?'9px':'10px',fontStyle:'bold',color:'#ffffff',backgroundColor:animated?'#05070a99':undefined,padding:animated?{x:2,y:1}:undefined}).setOrigin(.5);
+    const name=this.add.text(0,animated?-64:-2,translate(unit.archetypeId),{fontFamily:'monospace',fontSize:animated?'9px':'10px',fontStyle:'bold',color:'#ffffff',backgroundColor:animated?'#05070a99':undefined,padding:animated?{x:2,y:1}:undefined}).setOrigin(.5);
     const id=this.add.text(0,animated?15:10,unit.unitId,{fontFamily:'monospace',fontSize:'9px',color:'#d7e3f5'}).setOrigin(.5).setVisible(false);
     const hpBg=this.add.rectangle(0,24,44,5,0x240000);
     const hp=this.add.rectangle(-22,24,44,5,0x55d66b).setOrigin(0,.5);
@@ -2174,12 +2175,19 @@ export class RosBattleScene extends Phaser.Scene {
     await this.floatText(command.targetId,`+${command.payload.amount??'HEAL'}`,'#79ff93');
   }
 
+  refreshLocalizedCanvas(){
+    for(const v of this.unitViews?.values?.()??[])v.name?.setText?.(translate(v.unit.archetypeId));
+    for(const item of this.localizedCallouts??[])if(item.text?.active)item.text.setText(String(translate(item.source)));
+  }
+
   floatText(id,text,color,{xOffset=0,yOffset=0,duration=300}={}){
     const v=this.unitViews.get(id);if(!v)return Promise.resolve();
     // Keep combat numbers readable even when a tall champion is pinned to the north/west/east wall.
     // Phaser clips at the canvas boundary, so reserve the outer canvas margin instead of letting text begin off-canvas.
     const x=Phaser.Math.Clamp(v.container.x+xOffset,26,824),startY=Math.max(16,v.container.y-68+yOffset),endY=Math.max(4,startY-22);
-    const t=this.add.text(x,startY,String(text),{fontFamily:'monospace',fontSize:'14px',fontStyle:'bold',color,backgroundColor:'#05070aaa',padding:{x:3,y:1}}).setOrigin(.5).setDepth(3000);
+    const t=this.add.text(x,startY,String(translate(text)),{fontFamily:'monospace',fontSize:'14px',fontStyle:'bold',color,backgroundColor:'#05070aaa',padding:{x:3,y:1}}).setOrigin(.5).setDepth(3000);
+    t.x=Phaser.Math.Clamp(t.x,Math.min(425,t.width/2+3),Math.max(425,850-t.width/2-3));
+    this.localizedCallouts??=new Set();const localized={text:t,source:text};this.localizedCallouts.add(localized);t.once('destroy',()=>this.localizedCallouts.delete(localized));
     return new Promise(resolve=>this.tweens.add({targets:t,y:endY,alpha:0,duration:this.replayDuration(duration),onComplete:()=>{t.destroy();resolve();}}));
   }
 

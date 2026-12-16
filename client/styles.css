@@ -305,3 +305,11 @@ aside{height:auto;overflow:visible;min-width:0;margin:0;grid-area:auto!important
 
 /* Stage 25AH — player-facing combat log with optional diagnostic detail */
 .combat-log-detail-toggle{display:flex;align-items:center;gap:4px;padding:3px 5px;border:1px solid #3e536f;border-radius:4px;background:#0e1621;color:#9fb2ce;font-size:9px;font-weight:700;white-space:nowrap;cursor:pointer;user-select:none}.combat-log-detail-toggle:hover{color:#e4efff;border-color:#607b9e}.combat-log-detail-toggle input{margin:0;accent-color:#6f93c2}.log-line.action{color:#a9d7ff}.log-line.round{letter-spacing:.4px}.log-line.critical{color:#ffe073;font-weight:800}
+/* Language controls are local to the presentation client. */
+.language-mode-group{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.language-switch{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:11px;white-space:nowrap;color:#91a6c3}
+.language-switch button{padding:3px 6px;background:transparent;border:1px solid transparent;border-radius:4px;font-size:11px;color:#d7e3f5;cursor:pointer}
+.language-switch button.active{border-color:#638dbd;background:#21354b;color:#fff}
+.language-switch button:focus-visible{outline:2px solid #a6d2ff;outline-offset:2px}
+@media(max-width:900px){.language-mode-group{grid-column:2;grid-row:1}.language-mode-group #modeButtons{grid-column:auto;grid-row:auto}}
+html[lang=fr-CA] .ability-name{overflow-wrap:anywhere}html[lang=fr-CA] .command-row-action{overflow-wrap:anywhere}

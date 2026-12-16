@@ -1,9 +1,9 @@
 {
   "name": "ros2-simulation-core",
-  "version": "0.25.37-stage25ak-proc-log-completeness",
+  "version": "0.25.38-stage25al-localization-preview",
   "private": true,
   "type": "module",
-  "description": "Realm of Shinobi 2.0 deterministic combat \u2014 Stage 25AJ resolution-timed player log, exact per-bounce crit narration, yellow crit damage numbers",
+  "description": "Realm of Shinobi 2.0 \u2014 Stage 25AL Canadian French localization preview",
   "scripts": {
     "test": "node --test",
     "demo": "node demo/stage23-demo.js",

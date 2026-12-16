@@ -1,3 +1,14 @@
+# Stage 25AL — English / Canadian French localization preview
+
+Based on the playable Stage 25AK proc-log-completeness archive. The separate 3D conversion package was not merged. No authoritative src/ or server/ files were changed.
+
+- English / Français control in the upper-right header; local language preference is saved in browser storage. Language can be changed without restarting the match.
+- French catalogue covers champion names, playable ability labels, ability notes and roster identities, major menus, draft, rankings, combat log phrases, status labels/tooltips, and Phaser overhead callouts (including miss, dodge, resist, block, interrupt and fizzle).
+- Existing identifiers, numeric values, event digests, networking and chat text remain canonical; chat messages are not machine translated.
+- This is a localization preview, not a certified complete translation: rare dynamic errors, diagnostic log strings, some runtime sentences, grammar and French layout still require a native-browser QA pass. The current translation layer uses a phrase catalogue and dynamic phrase matching.
+- `npm test` passed 704/704 tests, including three localization tests. No interactive multiplayer/browser QA was performed.
+- Run `npm run client`, then open `http://localhost:8080`.
+
 ## Stage 25AK — Complete Proc Narration Polish
 
 Stage 25AK is a combat-log/presentation-only follow-up to Stage 25AJ. Gameplay mechanics, balance values, RNG, networking, VFX timing, AI, spectator mode and authoritative combat rules are unchanged.

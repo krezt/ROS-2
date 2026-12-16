@@ -1,3 +1,4 @@
+import { installLocalization, translate } from './i18n.js';
 import { ROSTER_IDS, getArchetype } from '../src/roster.js';
 import { SIDE } from '../src/constants.js';
 import { createSnakeDraftOrder, battleSizeLabel } from '../src/match-config.js';
@@ -697,3 +698,6 @@ q('matchResultRematchButton').onclick=()=>{if(!socket||!currentRoom||!networkMat
 q('matchResultRosterButton').onclick=()=>{if(['PVP','SPECTATOR'].includes(scene.mode)&&socket&&currentRoom){try{socket.leaveRoom();}catch{}}hideMatchResult();resetDrawUi();setDrawButton({visible:false});resetRoomUi('Not currently in a room.');activateTopButton(q('rosterButton'));showNetworkPanel(false);openRosterPicker();};
 
 // Stage 24D client lineage marker retained for presentation regression coverage.
+
+// Language selection affects the local client only.
+installLocalization(()=>scene.refreshLocalizedCanvas?.());
