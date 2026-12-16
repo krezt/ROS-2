@@ -1,4 +1,5 @@
 import { translate } from './i18n.js';
+import { renderAbilityCard } from './ability-cards.js';
 import { SIDE, TARGET_TYPE, LIFE_STATE } from '../src/constants.js';
 import { createTeamBattleState, abilityIntent } from '../src/playtest-harness.js';
 import { getArchetype, createRosterAbilityDeclaration, ROSTER_IDS } from '../src/roster.js';
@@ -19,9 +20,7 @@ import {
   hasControlImpairment,
   shouldFloatStatusFeedback,
   abilityDetailModel,
-  compactAbilitySummary,
   abilityUsesRemaining,
-  abilityUseText,
   validatePlaytestTeams
 } from '../src/client-foundation.js';
 import { LocalSinglePlayerMatch, simulateRosterRoundPackage } from '../src/client-match.js';
@@ -2300,22 +2299,21 @@ export class RosBattleScene extends Phaser.Scene {
     if(editorTitle)editorTitle.innerHTML=`Editing <strong>${actor.archetypeId}</strong> — ${this.session?.get(actor.unitId)?`currently <b>${actionSummary(this.session.get(actor.unitId),state)}</b>`:'no action selected yet'}`;
     if(hold)hold.disabled=this.busy||actor.lifeState!==LIFE_STATE.ALIVE;
     const abilities=[...getArchetype(actor.archetypeId).abilities.filter(a=>a.playable!==false)].sort((a,b)=>(a.label==='Attack'?-1:0)-(b.label==='Attack'?-1:0));
+    const currentDecl=this.session?.get(actor.unitId);const currentAbility=currentDecl?.payload?.roster?.abilityId?abilities.find(a=>a.id===currentDecl.payload.roster.abilityId):null;
     for(const a of abilities){
-      const b=document.createElement('button');
+      const b=document.createElement('button');b.type='button';
       const kindClass=a.actionKind==='SPELL'?'spell':(a.actionKind==='BASIC_ATTACK'?'attack':(a.actionKind==='ITEM'?'item':'ability'));
       const remaining=abilityUsesRemaining(actor,a);
       const exhausted=remaining===0;
       b.className=`ability kind-${kindClass}`;if(this.pendingAbility?.id===a.id)b.classList.add('armed');if(exhausted)b.classList.add('exhausted');
-      const useMeta=remaining===null?'':` • Uses ${remaining}/${a.usesMax}`;
-      b.innerHTML=`<span class="ability-name">${a.label}</span><span class="meta">${compactAbilitySummary(a)}${useMeta}</span>`;
+      const selected=this.pendingAbility?.id===a.id||(!this.pendingAbility&&currentAbility?.id===a.id);
+      b.classList.toggle('chosen',selected);b.setAttribute('aria-pressed',String(selected));
+      renderAbilityCard(b,actor,a);
       b.disabled=this.busy||actor.lifeState!==LIFE_STATE.ALIVE||exhausted;
-      const useText=abilityUseText(actor,a);
-      b.title=exhausted?`${a.label}: no uses remaining (${a.usesMax} max per match).`:(useText?`${a.label}: ${useText}.`:'');
       b.onclick=()=>{this.renderAbilityDetail(actor,a);this.chooseAbility(a.id);};
       b.onmouseenter=()=>this.renderAbilityDetail(actor,a);b.onfocus=()=>this.renderAbilityDetail(actor,a);
       box.appendChild(b);
     }
-    const currentDecl=this.session?.get(actor.unitId);const currentAbility=currentDecl?.payload?.roster?.abilityId?abilities.find(a=>a.id===currentDecl.payload.roster.abilityId):null;
     this.renderAbilityDetail(actor,this.pendingAbility??currentAbility??abilities[0]??null);
   }
 

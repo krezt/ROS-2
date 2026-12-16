@@ -1,4 +1,5 @@
 import { installLocalization, translate } from './i18n.js';
+import { refreshAbilityCards } from './ability-cards.js';
 import { ROSTER_IDS, getArchetype } from '../src/roster.js';
 import { SIDE } from '../src/constants.js';
 import { createSnakeDraftOrder, battleSizeLabel } from '../src/match-config.js';
@@ -700,4 +701,4 @@ q('matchResultRosterButton').onclick=()=>{if(['PVP','SPECTATOR'].includes(scene.
 // Stage 24D client lineage marker retained for presentation regression coverage.
 
 // Language selection affects the local client only.
-installLocalization(()=>scene.refreshLocalizedCanvas?.());
+installLocalization(()=>{refreshAbilityCards();scene.refreshLocalizedCanvas?.();});

@@ -313,3 +313,43 @@ aside{height:auto;overflow:visible;min-width:0;margin:0;grid-area:auto!important
 .language-switch button:focus-visible{outline:2px solid #a6d2ff;outline-offset:2px}
 @media(max-width:900px){.language-mode-group{grid-column:2;grid-row:1}.language-mode-group #modeButtons{grid-column:auto;grid-row:auto}}
 html[lang=fr-CA] .ability-name{overflow-wrap:anywhere}html[lang=fr-CA] .command-row-action{overflow-wrap:anywhere}
+
+/* Stage 25AM — compact tactical ability cards. Effect colors override old action-kind stripes. */
+#abilityButtons{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch}
+#abilityButtons .ability-card{
+  --am-tint:#252f3c;--am-accent:#b1c0d2;--am-border:#52657b;
+  width:100%;min-width:0;min-height:58px;display:flex;flex-direction:column;justify-content:flex-start;
+  gap:4px;padding:5px 6px;text-align:left;overflow:visible;position:relative;
+  background:var(--am-tint);border:1px solid var(--am-border);border-left:3px solid var(--am-accent);
+}
+#abilityButtons .ability-card.effect-damage{--am-tint:#32232a;--am-accent:#e8999c;--am-border:#805359}
+#abilityButtons .ability-card.effect-control{--am-tint:#30263e;--am-accent:#c3a7eb;--am-border:#735a9a}
+#abilityButtons .ability-card.effect-buff,#abilityButtons .ability-card.effect-heal{--am-tint:#20372d;--am-accent:#91d4a9;--am-border:#4e8165}
+#abilityButtons .ability-card.effect-debuff{--am-tint:#393021;--am-accent:#e0c17c;--am-border:#8c7446}
+#abilityButtons .ability-card.effect-utility{--am-tint:#213346;--am-accent:#9cc8ed;--am-border:#4d759a}
+#abilityButtons .ability-card:not(:disabled):hover{background:color-mix(in srgb,var(--am-tint),var(--am-accent) 11%);border-color:var(--am-accent)}
+#abilityButtons .ability-card.chosen,#abilityButtons .ability-card.armed{
+  background:color-mix(in srgb,var(--am-tint),var(--am-accent) 13%);
+  outline:2px solid var(--am-accent);outline-offset:-1px;
+}
+#abilityButtons .ability-card:focus-visible{outline:2px solid #f3f7ff;outline-offset:1px;z-index:1}
+#abilityButtons .ability-card:disabled{opacity:.52;cursor:not-allowed}
+#abilityButtons .ability-card.exhausted .ability-name{text-decoration:line-through;text-decoration-color:#f1a2a2}
+.am-top,.am-name-row,.am-secondary{display:flex;align-items:center;min-width:0;width:100%;gap:3px;flex-wrap:wrap}
+.am-top{justify-content:space-between;align-items:flex-start;gap:3px 4px}
+.am-primary,.am-scope,.am-effect{display:inline-flex;align-items:center;gap:3px;min-width:0;font-size:9px;line-height:1.25}
+.am-primary{font-weight:800;letter-spacing:.1px}
+.am-scope{margin-left:auto;color:#c4d0df;font-size:8.5px;font-weight:700;justify-content:flex-end;text-align:right}
+.am-icon{height:12px;width:12px;flex:0 0 12px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.am-scope .am-icon{height:11px;width:11px;flex-basis:11px}
+.am-label{overflow-wrap:anywhere}
+.am-name-row{flex-wrap:nowrap;align-items:center}
+#abilityButtons .ability-card .ability-name{flex:1;min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;font-size:12px;line-height:1.25;color:#f3f6fb;font-weight:800}
+.am-secondary{gap:3px 6px;align-items:flex-start}
+.am-secondary:empty{display:none}
+.am-effect{font-size:9px;font-weight:600;max-width:100%}
+.am-attack{color:#bdcadc}.am-damage{color:#f4a6a9}.am-control{color:#d0b6fa}.am-buff,.am-heal{color:#a4e2b9}.am-debuff,.am-warning{color:#f0cf85}.am-utility{color:#a7d2f7}
+.am-warning{font-weight:800}
+.am-uses{flex:0 0 auto;display:inline-flex;align-items:center;gap:2px;border:1px solid #698174;background:#111e19;border-radius:4px;padding:2px 4px;font-size:9px;font-weight:800;color:#c2f1d1;white-space:nowrap}
+.am-uses.am-empty{background:#352225;border-color:#ce8184;color:#ffc4c4}
+@media(max-width:450px){#abilityButtons .ability-card{padding:5px;gap:4px}.am-top{gap:2px}.am-scope{font-size:8px}}

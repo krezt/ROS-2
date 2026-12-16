@@ -1,9 +1,9 @@
 {
   "name": "ros2-simulation-core",
-  "version": "0.25.38-stage25al-localization-preview",
+  "version": "0.25.39-stage25am-tactical-ability-cards",
   "private": true,
   "type": "module",
-  "description": "Realm of Shinobi 2.0 \u2014 Stage 25AL Canadian French localization preview",
+  "description": "Realm of Shinobi 2.0 — Stage 25AM tactical ability cards (English / Canadian French)",
   "scripts": {
     "test": "node --test",
     "demo": "node demo/stage23-demo.js",

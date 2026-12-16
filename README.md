@@ -1,3 +1,18 @@
+# Stage 25AM — Tactical ability cards
+
+A presentation-only update based on the playable Stage 25AL archive. The 72 playable abilities have been reviewed individually. The deterministic combat engine, roster, RNG, server protocol and balance values are unchanged.
+
+- Subtle primary colours: neutral standard attacks, red damage, purple crowd control, green buff/heal/cleanse, amber debuffs and blue utility.
+- Secondary effects have independently coloured line icons and text labels, including passive procs, conditional control, poison, dispel, protection and movement.
+- Distinct scope badges: self, one ally/enemy/any unit, KO'd ally, all allies/enemies, mixed teams, aimed area (with dimensions and enemy-only distinction), distributed attacks and chain effects.
+- Friendly-fire warnings appear on Fireball, Volley and Chain Lightning; Piercing Light is enemy-only. Electrical Storm damages enemies and heals allies; Cover Fire distributes shots over living enemies.
+- Limited-use badges read actual remaining uses; depleted abilities remain disabled. Selected and keyboard-focused states are distinct from colour coding.
+- All new card labels, descriptions, scope badges, warnings, use counts and accessibility labels support English and Canadian French. Existing Stage 25AL localization remains a preview outside the new cards.
+- No game modes, combat values or server behaviour were changed in this UI patch.
+- Validation: 710/710 tests passing, including six new tactical card tests for roster coverage, classification, scope, warning, charge and DOM/language-switch integration. Live browser layout and multiplayer playtesting remain outstanding (a browser executable was unavailable in the build environment).
+
+Run `npm run client` and open `http://localhost:8080`. For automated tests, run `npm test`.
+
 # Stage 25AL — English / Canadian French localization preview
 
 Based on the playable Stage 25AK proc-log-completeness archive. The separate 3D conversion package was not merged. No authoritative src/ or server/ files were changed.
