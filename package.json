@@ -1,9 +1,9 @@
 {
   "name": "ros2-simulation-core",
-  "version": "0.25.39-stage25am-tactical-ability-cards",
+  "version": "0.25.41-stage25ao-competitive-draft",
   "private": true,
   "type": "module",
-  "description": "Realm of Shinobi 2.0 — Stage 25AM tactical ability cards (English / Canadian French)",
+  "description": "Realm of Shinobi 2.0 — Stage 25AO competitive draft, hybrid cards and major spell VFX (English / Canadian French)",
   "scripts": {
     "test": "node --test",
     "demo": "node demo/stage23-demo.js",

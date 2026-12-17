@@ -1,4 +1,4 @@
-// Stage 25AM — presentation-only tactical ability taxonomy.
+// Stage 25AN — presentation-only tactical ability taxonomy and hybrid palettes.
 // IDs, costs, targeting and effects continue to come from the authoritative roster.
 import { abilityIntent } from '../src/playtest-harness.js';
 import { abilityUsesRemaining } from '../src/client-foundation.js';
@@ -16,7 +16,7 @@ export const ABILITY_EFFECTS = Object.freeze(Object.fromEntries(Object.entries({
   PALADIN_ATTACK:['attack','buffChance'], SHIELD_BASH:['damage','stunChance','guard'], DIVINE_SHIELD:['buff','guard'], CLEANSE:['cleanse','heal'], SANCTIFY:['buff','ward'], JUDGMENT:['damage','afflicted'],
   ARCHER_ATTACK:['attack'], RANGERS_FOCUS:['buff','heal','regen'], COVER_FIRE:['damage','blind'], VOLLEY:['damage'], SNIPE:['damage','retreat'], HUNTERS_MARK:['debuff','mark'],
   MONK_ATTACK:['attack','buffChance'], FLURRY:['buff'], PALM_HIT:['damage','stunChance'], CHI_WAVE:['cleanse'], COUNTERSTANCE:['buff','counter','mobility'], SECOND_WIND:['heal','cleanse','buff'],
-  NECRO_ATTACK:['attack','drainChance'], LIFE_DRAIN:['damage','heal'], DEATH_TOUCH:['damage'], POISON_BOLT:['damage','poison','strip'], PLAGUE:['debuff','poison'], PLAGUE_DETONATION:['damage','poison'],
+  NECRO_ATTACK:['attack','drainChance'], LIFE_DRAIN:['damage','heal'], DEATH_TOUCH:['damage'], POISON_BOLT:['damage','poison','strip'], PLAGUE:['damage','poison'], PLAGUE_DETONATION:['utility','damage','poison'],
   MYSTIC_ATTACK:['attack','debuffChance'], MYSTIC_STUN:['hardControl'], BERSERK:['hardControl'], MENTAL_BREAKDOWN:['control','spellbreak'], MIND_SHATTER:['damage','blindChance'], PREMONITION:['buff','haste','dodge'],
   SHINOBI_ATTACK:['attack'], THIEFS_HASTE:['utility','mobility'], INVISIBILITY:['utility','stealth'], BLEED_STRIKE:['buff','bleedChance'], REGEN_POTION:['heal','cleanse'], DISPEL:['debuff','strip','cleanse'],
   ELECTRO_ATTACK:['attack','damageChance'], ELECTRICAL_STORM:['damage','heal','stunChance'], CHAIN_LIGHTNING:['damage'], GOD_TEMPEST:['heal','cleanse','buff'], SHIFT:['utility','shift'], POWER_SURGE:['buff']
@@ -64,6 +64,27 @@ const EFFECTS={
   damageChance:['damage','bolt',words('Damage %','Dégâts %','Chance for passive magical damage','Chance de dégâts magiques passifs')],
   drainChance:['heal','heart',words('Drain %','Drain %','Chance for passive damage and self-healing','Chance de dégâts passifs et de soin personnel')]
 };
+
+// A palette represents distinct tactical jobs, not every stat modifier. Same-hue
+// effects (heal/benefit/cleanse) share green; passive attack procs and drawbacks
+// remain icon-only. Poison is damage over time, not a separate debuff colour.
+const PALETTE_OVERRIDES=Object.freeze({
+  PLAGUE:['damage'], PLAGUE_DETONATION:['utility','damage'],
+  POISON_DAGGER:['buff','damage'], BLEED_STRIKE:['buff','damage'],
+  RAMPAGE:['buff','debuff']
+});
+export function abilityPalette(id){
+  const effects=ABILITY_EFFECTS[id];
+  if(!effects)throw new Error('Missing tactical card metadata: '+id);
+  const hue=category=>category==='heal'?'buff':category;
+  if(PALETTE_OVERRIDES[id])return [...PALETTE_OVERRIDES[id]];
+  const primary=hue(EFFECTS[effects[0]][0]);
+  if(primary==='attack')return ['attack'];
+  return [...new Set([primary,...effects.slice(1)
+    .filter(e=>!['risk','mobilityDown'].includes(e))
+    .map(e=>e==='poison'?'damage':hue(EFFECTS[e][0]))])];
+}
+
 const SCOPES={
   self:['user',words('SELF','SOI','Caster only','Lanceur seulement')],
   enemy:['target',words('1 ENEMY','1 ENNEMI','One selected enemy','Un ennemi sélectionné')],
@@ -97,7 +118,7 @@ export function abilityCardModel(actor,ability){
   const scope=targetScope(ability);
   const areaSize=ability.area?.shape?.match(/^SQUARE_(\d+)X(\d+)$/);
   const friendlyFire=ability.effects?.some(e=>e.type==='CHAIN_LIGHTNING'||(e.type==='AOE_DAMAGE'&&e.hostileOnly!==true&&e.friendlyOnly!==true))??false;
-  return {id:ability.id,label:ability.label,effects,primary:EFFECTS[effects[0]][0],scope,areaSize:areaSize?areaSize[1]+'×'+areaSize[2]:null,friendlyFire,remaining:abilityUsesRemaining(actor,ability),maxUses:ability.usesMax??null};
+  return {id:ability.id,label:ability.label,effects,primary:EFFECTS[effects[0]][0],palette:abilityPalette(ability.id),scope,areaSize:areaSize?areaSize[1]+'×'+areaSize[2]:null,friendlyFire,remaining:abilityUsesRemaining(actor,ability),maxUses:ability.usesMax??null};
 }
 
 export function localizedAbilityCard(model,lang=language()){
@@ -163,6 +184,8 @@ export function renderAbilityCard(button,actor,ability){
   button.classList.add('ability-card','effect-'+model.primary);
   button.setAttribute('data-i18n-ignore',''); // Exactly localized here, not by phrase substitutions.
   button.dataset.abilityId=model.id;
+  button.dataset.palette=model.palette.join(' ');
+  if(model.palette.length>1)button.classList.add('hybrid-card',...model.palette.slice(1).map((h,i)=>'mix-'+(i+2)+'-'+h));
   cards.set(button,model);updateCard(button,model);
   return model;
 }

@@ -82,11 +82,15 @@ test('Stage25AM card DOM renders icons and labels, then toggles both languages w
     renderAbilityCard(res,{limitedUses:{resurrection:0}},getAbility('Cleric','RESURRECTION'));
     assert.match(fire.textContent,/5×5 AREA.*Fireball.*Friendly fire/);
     assert.match(poison.textContent,/Damage.*1 ENEMY.*Poison Bolt.*Poison.*Strip buff/);
+    assert.equal(poison.dataset.palette,'damage debuff');
+    assert.match(poison.className,/hybrid-card mix-2-debuff/);
+    assert.equal(fire.dataset.palette,'damage');
     assert.match(res.textContent,/0\/2/);assert.match(res.title,/Exhausted/);
     assert.equal(fire.attrs['data-i18n-ignore'],'');
     setLanguage('fr');refreshAbilityCards(root);
     assert.match(fire.textContent,/5×5 ZONE.*Boule de feu.*Tir ami/);
     assert.match(poison.textContent,/Dégâts.*1 ENNEMI.*Trait empoisonné.*Poison.*Dissipation/);
+    assert.equal(poison.dataset.palette,'damage debuff');
     assert.match(res.title,/Épuisé/);
     assert.equal(fire.onclick,click);assert.equal(fire.attrs['aria-pressed'],'true');
     setLanguage('en');refreshAbilityCards(root);

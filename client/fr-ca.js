@@ -1,5 +1,6 @@
 // Canadian French presentation catalogue. Canonical combat labels and IDs stay in English.
 export const pairs = `
+Hybrid Ability Cards & Major Spell VFX|Cartes de capacités hybrides et effets visuels des sorts majeurs
 Warrior|Guerrier
 Barbarian|Barbare
 Rogue|Voleur
@@ -156,6 +157,13 @@ CPU PICKS|CHOIX DE L’IA
 YOUR BAN|VOTRE EXCLUSION
 OPPONENT BAN|EXCLUSION ADVERSE
 Available Champions|Champions disponibles
+Available Champions — Choose Ban|Champions disponibles — Exclusion
+Available Champions — Choose Pick|Champions disponibles — Sélection
+Draft view|Affichage de la sélection
+Simple|Simple
+Classic|Classique
+Filter classes|Filtrer les classes
+Competitive Draft|Sélection compétitive
 Each class may be drafted once.|Chaque classe ne peut être choisie qu’une fois.
 ROS2 RANKED LADDER|CLASSEMENT ROS2
 Each battle size has its own independent Elo rating and ladder. Champion win rates are tracked separately for every Ranked format.|Chaque format possède sa propre cote Elo et son propre classement. Le taux de victoire des champions est calculé séparément pour chaque format classé.

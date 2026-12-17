@@ -1,3 +1,31 @@
+# Stage 25AO — Competitive draft overview
+
+Presentation-only follow-up to Stage 25AN. It includes the hybrid ability cards and longer major spell VFX from Stage 25AN.
+
+- Draft has a **Simple / Classic** toggle beside Available Champions, with Simple the default on each page load. The player's selection persists for later drafts while the page is open.
+- Simple presents each champion's six playable abilities in a six-slice pie; each slice is the same size and its main colour is the primary effect (damage/attack, control, buff/protection, healing, debuff or utility). Experimental, non-playable abilities are excluded. Lighter shades and a PROC label (with the trigger percentage where applicable) distinguish specific activation chances and on-hit effects, including guaranteed on-hit effects; generic crit/dodge and random damage amounts don't count. Small coloured dots indicate secondary effects without double-counting an ability.
+- Champion portrait, name, base max HP, Quickness (initiative priority) and SW (starting basic attack/counter swing pool per round) are shown. Details and exact specific proc probabilities are available in the ability row's tooltip/accessibility text. Base stats are from the authoritative roster.
+- The grid uses four columns on wide displays, three on typical landscape tablets, two on narrower tablets, and one on small phones; the pool scrolls independently. Classic retains the original portraits and class descriptions.
+- Both modes work in local drafts, multiplayer picks and ban phases. Changing view or language does not change the draft state or send a draft pick/ban. All new labels and details support English and Canadian French. Search accepts English and French class names.
+- No combat rules, balancing, RNG, initiative, draft pick order, AI decisions, network protocol or server files changed.
+- Validation: 720/720 automated tests passed. New tests cover all 72 playable abilities, authoritative base stats, proc classification, equal pie slice weighting, bilingual cards and draft-handler wiring. Browser layout and multiplayer visual playtesting remain recommended.
+
+Run `npm run client` and open `http://localhost:8080`. For automated tests, run `npm test`.
+
+# Stage 25AN — Hybrid ability cards and major spell VFX
+
+Presentation-only follow-up to Stage 25AM. No changes to authoritative combat, balance, RNG, initiative, server behaviour or targeting.
+
+- Plague is classified as damage (solid red; Poison remains a secondary effect icon). Plague Detonation is primarily utility (blue), with a secondary damage tint (red).
+- Genuine hybrid abilities use a subtle two- or three-colour gradient. Primary purpose stays on the left, secondary purpose(s) blend across the card. For example: Poison Bolt red/amber; Life Drain red/green; Meteor red/purple; Electrical Storm red/green/purple. Buffs, heals and cleanses share green. Standard Attack remains neutral; drawbacks and passive proc icons remain visible.
+- Existing scope, friendly-fire, uses-remaining, availability, selection/focus and English/French labels are retained. The blend stays visible when hovered, selected or disabled.
+- All successful team-wide abilities and spells, plus non-basic abilities with a base completion time of 4+ cycles, receive a distinct post-resolution focus beat. The actual affected champions receive lingering coloured rings, and a localized spell/effect banner below the grid summarizes the changes. No HP/status change is explicitly indicated when applicable.
+- Team signature art lingers longer; the focus beat waits once per completed resolution, not per status or target. Normal attacks, movement and counterattack animations retain their previous speed; the existing VFX speed cap and replay setting are respected. Echoed resolutions are individually highlighted, while failed/interrupted resolutions do not receive a success pulse.
+- At the default 0.50× movement replay setting (0.33× VFX cap), the minimum added focus is about 1.1 s for ordinary team effects, 1.4 s for team effects with 4+ base cycles, and 0.8 s for other 4+ cycle abilities. A minimum total visual window can extend unusually quick resolutions. These are presentation times only, never combat-cycle delays.
+- Validation: 715/715 automated tests passed. Includes new regression coverage for hybrid palettes, real multi-cast team opening, target/status accuracy, bilingual focus, echo/fizzle handling, unmodified replay command order, and focus tween cleanup. Live browser and multiplayer visual playtesting are still recommended.
+
+Run `npm run client` and open `http://localhost:8080`. For automated tests, run `npm test`.
+
 # Stage 25AM — Tactical ability cards
 
 A presentation-only update based on the playable Stage 25AL archive. The 72 playable abilities have been reviewed individually. The deterministic combat engine, roster, RNG, server protocol and balance values are unchanged.

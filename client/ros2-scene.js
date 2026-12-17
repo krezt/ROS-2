@@ -1,5 +1,6 @@
 import { translate } from './i18n.js';
 import { renderAbilityCard } from './ability-cards.js';
+import { buildMajorVfxPlan, majorVfxText, withMajorVfx } from './major-vfx.js';
 import { SIDE, TARGET_TYPE, LIFE_STATE } from '../src/constants.js';
 import { createTeamBattleState, abilityIntent } from '../src/playtest-harness.js';
 import { getArchetype, createRosterAbilityDeclaration, ROSTER_IDS } from '../src/roster.js';
@@ -187,7 +188,7 @@ export class RosBattleScene extends Phaser.Scene {
     this.setWaitingForOpponent(false);
     this.networkRoundResult=null;this.spectatorPendingRoundPackage=null;this.busy=false;this.session=null;this.pendingAbility=null;this.selectedActorId=null;this.inspectedUnitId=null;
     this.match=null;this.stateView=null;this.matchStats=null;this.matchOutcomeShown=false;
-    this.replayEventById?.clear?.();this.loggedReplayEventIds?.clear?.();this.replayLogState=null;this.playerCombatLogPlan?.clear?.();
+    this.majorResolutionLocalize=null;this.majorVfxPlan=null;this.replayEventById?.clear?.();this.loggedReplayEventIds?.clear?.();this.replayLogState=null;this.playerCombatLogPlan?.clear?.();
     this.clearPreview();if(clearBattlefield)this.clearBattlefield();
     if(clearCombatLog)this.clearCombatLog();
     const round=document.getElementById('roundNo');if(round)round.textContent='—';
@@ -837,6 +838,7 @@ export class RosBattleScene extends Phaser.Scene {
 
   prepareReplayLog(events,state){
     this.replayEventById=new Map(events.map(e=>[e.eventId,e]));
+    this.majorVfxPlan=buildMajorVfxPlan(events,state);
     this.loggedReplayEventIds=new Set();this.replayLogState=structuredClone(state);
     this.playerCombatLogPlan=buildPlayerCombatLogPlan(events,this.replayLogState);
     // Presentation-only: Power Strikes A1 fires once, at the Warrior's first actual attack priority.
@@ -1004,6 +1006,10 @@ export class RosBattleScene extends Phaser.Scene {
       }));
       return Promise.all([clipPromise,fxPromise]).then(()=>undefined);
     }
+    if(v.unit?.archetypeId==='Rogue'&&abilityId==='SMOKE_BOMB'){
+      this.spawnRogueSignatureFx(v,abilityId,command.targetId,target);
+      return Promise.resolve();
+    }
     if(v.unit?.archetypeId==='Barbarian'&&abilityId==='RAMPAGE'){
       this.spawnBarbarianSignatureFx(v,abilityId,command.targetId,target);
       if(!v.animated)return Promise.resolve();
@@ -1109,7 +1115,7 @@ export class RosBattleScene extends Phaser.Scene {
     if(id==='ARCANE_WARD'){
       for(const ally of this.unitViews.values()){
         if(ally?.unit?.side!==v.unit.side||ally.unit.lifeState!==LIFE_STATE.ALIVE)continue;
-        this.pulseImageFx('vfx-mage-ward',ally.container.x,ally.container.y-22,{scale:.34,duration:440,alpha:.96,scaleTo:.44,depth:12});
+        this.pulseImageFx('vfx-mage-ward',ally.container.x,ally.container.y-22,{scale:.34,duration:580,alpha:.96,scaleTo:.44,depth:12});
       }
       return;
     }
@@ -1138,7 +1144,7 @@ export class RosBattleScene extends Phaser.Scene {
     if(id==='ENIDS_BLESSING'){
       for(const ally of this.unitViews.values()){
         if(ally?.unit?.side!==v.unit.side||ally.unit.lifeState!==LIFE_STATE.ALIVE)continue;
-        pulseImage('vfx-cleric-blessing',ally.container.x,ally.container.y-18,.13,340);
+        pulseImage('vfx-cleric-blessing',ally.container.x,ally.container.y-18,.13,520);
       }
       pulseImage('vfx-cleric-heal',x,y-24,.14,300);
       return;
@@ -1184,7 +1190,7 @@ export class RosBattleScene extends Phaser.Scene {
     if(id==='SANCTIFY'){
       for(const ally of this.unitViews.values()){
         if(ally?.unit?.side!==v.unit.side||ally.unit.lifeState!==LIFE_STATE.ALIVE)continue;
-        pulseImage('vfx-paladin-sanctify',ally.container.x,ally.container.y-14,.33,460,.41);
+        pulseImage('vfx-paladin-sanctify',ally.container.x,ally.container.y-14,.33,600,.41);
       }
       return;
     }
@@ -1278,8 +1284,8 @@ export class RosBattleScene extends Phaser.Scene {
           });
         }
         this.time.delayedCall(this.vfxDuration(index*24 + 112),()=>{
-          this.pulseImageFx('vfx-necro-plague',ex,enemy.container.y+4,{scale:.12,duration:360,alpha:.95,grow:1.16,depth:11});
-          this.pulseImageFx('vfx-necro-cloud',ex,ey,{scale:.11,duration:320,alpha:.92,grow:1.12,depth:12});
+          this.pulseImageFx('vfx-necro-plague',ex,enemy.container.y+4,{scale:.12,duration:470,alpha:.95,grow:1.16,depth:11});
+          this.pulseImageFx('vfx-necro-cloud',ex,ey,{scale:.11,duration:450,alpha:.92,grow:1.12,depth:12});
         });
       });
       return;
@@ -1292,7 +1298,7 @@ export class RosBattleScene extends Phaser.Scene {
       const allies=[...this.unitViews.values()].filter(other=>other?.unit?.side===v.unit.side&&other.unit.lifeState===LIFE_STATE.ALIVE);
       allies.forEach((ally,index)=>{
         this.time.delayedCall(this.vfxDuration(index*24),()=>{
-          this.pulseImageFx('vfx-mystic-premonition',ally.container.x,ally.container.y-22,{scale:.34,duration:440,alpha:.96,scaleTo:.44,depth:12});
+          this.pulseImageFx('vfx-mystic-premonition',ally.container.x,ally.container.y-22,{scale:.34,duration:540,alpha:.96,scaleTo:.44,depth:12});
         });
       });
     }
@@ -1311,7 +1317,7 @@ export class RosBattleScene extends Phaser.Scene {
       pulse('vfx-warrior-warhorn-cast',v,.34,420,.44,{flipX:(v.facing??'S')==='W'});
       const allies=[...this.unitViews.values()].filter(other=>other?.unit?.side===v.unit.side&&other.unit.lifeState===LIFE_STATE.ALIVE);
       this.time.delayedCall(this.vfxDuration(120),()=>{
-        allies.forEach(ally=>pulse('vfx-warrior-warhorn-allies',ally,.32,440,.42));
+        allies.forEach(ally=>pulse('vfx-warrior-warhorn-allies',ally,.32,560,.42));
       });
       return;
     }
@@ -1321,7 +1327,7 @@ export class RosBattleScene extends Phaser.Scene {
       return;
     }
     if(id==='SHIELDWALL'){
-      pulse('vfx-warrior-shieldwall-cast',v,.34,440,.44,{flipX:(v.facing??'S')==='W'});
+      pulse('vfx-warrior-shieldwall-cast',v,.34,560,.44,{flipX:(v.facing??'S')==='W'});
       return;
     }
     if(id==='DIG_IN'){
@@ -1444,7 +1450,7 @@ export class RosBattleScene extends Phaser.Scene {
     if(id==='CHI_WAVE'){
       for(const ally of this.unitViews.values()){
         if(ally?.unit?.side!==v.unit.side||ally.unit.lifeState!==LIFE_STATE.ALIVE)continue;
-        pulse('vfx-monk-chi-wave',ally,.34,440,.44);
+        pulse('vfx-monk-chi-wave',ally,.34,560,.44);
       }
       return;
     }
@@ -1465,7 +1471,7 @@ export class RosBattleScene extends Phaser.Scene {
       const everyone=[...this.unitViews.values()].filter(other=>other?.unit?.lifeState===LIFE_STATE.ALIVE);
       everyone.forEach((unitView,index)=>{
         this.time.delayedCall(this.vfxDuration(index*18),()=>{
-          this.pulseImageFx('vfx-electro-storm',unitView.container.x,unitView.container.y-18,{scale:.289,duration:420,alpha:.95,scaleTo:.391,depth:12});
+          this.pulseImageFx('vfx-electro-storm',unitView.container.x,unitView.container.y-18,{scale:.289,duration:500,alpha:.95,scaleTo:.391,depth:12});
         });
       });
       return;
@@ -1477,7 +1483,7 @@ export class RosBattleScene extends Phaser.Scene {
     if(id==='POWER_SURGE'){
       allies.forEach((ally,index)=>{
         this.time.delayedCall(this.vfxDuration(index*24),()=>{
-          this.pulseImageFx('vfx-electro-slash',ally.container.x,ally.container.y-18,{scale:.255,duration:400,alpha:.96,scaleTo:.33,depth:12});
+          this.pulseImageFx('vfx-electro-slash',ally.container.x,ally.container.y-18,{scale:.255,duration:580,alpha:.96,scaleTo:.33,depth:12});
         });
       });
     }
@@ -1486,7 +1492,7 @@ export class RosBattleScene extends Phaser.Scene {
   makePresentationAdapter(){
     const run=fn=>async({command})=>{this.logReplayCommand(command);await fn(command);};
     const logOnly=run(async()=>{});
-    return new PhaserPresentationAdapter({scene:this,handlers:{
+    const adapter=new PhaserPresentationAdapter({scene:this,handlers:{
       [PRESENTATION_COMMAND.ROUND_MARKER]:logOnly,
       [PRESENTATION_COMMAND.ACTION_CUE]:run(c=>this.rememberActionCue(c)),
       [PRESENTATION_COMMAND.ACTION_END]:run(c=>this.animateActionEnd(c)),
@@ -1517,6 +1523,48 @@ export class RosBattleScene extends Phaser.Scene {
       [PRESENTATION_COMMAND.CRIT_FEEDBACK]:logOnly,
       '*':logOnly
     }});
+    return withMajorVfx(adapter,this.majorVfxPlan??{starts:new Map(),ends:new Map()},{
+      now:()=>this.time.now,
+      finish:(beat,elapsed)=>this.animateMajorResolutionFocus(beat,elapsed)
+    });
+  }
+
+  animateMajorResolutionFocus(beat,elapsed){
+    // One awaited, non-interactive presentation beat per successful resolution.
+    // Keep changes readable AFTER the live HP/status dots have been updated.
+    const duration=Math.max(this.vfxDuration(beat.holdMs),this.vfxDuration(beat.minTotalMs)-elapsed);
+    const caster=this.unitViews.get(beat.actorId);
+    const items=[];
+    for(const target of beat.targets){
+      const v=this.unitViews.get(target.unitId);if(!v?.container)continue;
+      const color=target.changes.includes('poison')||target.changes.includes('damage')?0xf19a9e:
+        target.changes.includes('stun')?0xc3a7eb:v.unit.side===caster?.unit?.side?0x8ce5af:0xe8a16d;
+      const {x,y}=v.container;
+      const ring=this.add.ellipse(x,y+8,48,17,color,.12).setStrokeStyle(2,color,.94).setDepth(10);
+      const outer=this.add.ellipse(x,y+8,62,23,color,.03).setStrokeStyle(1,color,.6).setDepth(10);
+      items.push(ring,outer);
+      this.tweens.add({targets:ring,scaleX:1.12,scaleY:1.15,duration:Math.round(duration*.48),yoyo:true,ease:'Sine.easeInOut'});
+    }
+    // A single clear cast title and summary avoids a wall of overlapping
+    // overhead status text when a whole team is standing together.
+    // The board ends at y=533; anchor the banner below the grid.
+    const banner=this.add.text(425,558,'',{fontFamily:'Arial, sans-serif',fontSize:'13px',fontStyle:'bold',
+      color:'#e7f2fa',backgroundColor:'#080d16e8',padding:{x:8,y:4},align:'center',wordWrap:{width:790}})
+      .setOrigin(.5,1).setDepth(3001);
+    const localize=()=>{
+      const t=majorVfxText(beat);banner.setText(t.title+(t.summary?'  —  '+t.summary:''));
+    };
+    localize();
+    this.majorResolutionLocalize=localize;
+    items.push(banner);
+    return new Promise(resolve=>this.tweens.add({
+      targets:items,alpha:0,delay:Math.round(duration*.70),duration:Math.max(1,Math.round(duration*.30)),
+      ease:'Sine.easeIn',onComplete:()=>{
+        if(this.majorResolutionLocalize===localize)this.majorResolutionLocalize=null;
+        for(const item of items)item.destroy();
+        resolve();
+      }
+    }));
   }
 
   animationDurationMs(archetypeId,clip,direction='S'){
@@ -2177,6 +2225,7 @@ export class RosBattleScene extends Phaser.Scene {
   refreshLocalizedCanvas(){
     for(const v of this.unitViews?.values?.()??[])v.name?.setText?.(translate(v.unit.archetypeId));
     for(const item of this.localizedCallouts??[])if(item.text?.active)item.text.setText(String(translate(item.source)));
+    this.majorResolutionLocalize?.();
   }
 
   floatText(id,text,color,{xOffset=0,yOffset=0,duration=300}={}){

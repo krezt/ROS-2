@@ -1,5 +1,6 @@
 import { installLocalization, translate } from './i18n.js';
 import { refreshAbilityCards } from './ability-cards.js';
+import { DRAFT_DEFAULT_VIEW, renderDraftLegend, renderSimpleDraftCard } from './draft-overview.js';
 import { ROSTER_IDS, getArchetype } from '../src/roster.js';
 import { SIDE } from '../src/constants.js';
 import { createSnakeDraftOrder, battleSizeLabel } from '../src/match-config.js';
@@ -268,9 +269,9 @@ function renderNetworkDraft(){
     (oppBans.length?oppBans:['—']).forEach(x=>oppB.appendChild(pickChip(x)));
   }else banSummary.classList.add('hidden');
   q('draftPoolHeading').textContent=banPhase?'Available Champions — Choose Ban':'Available Champions — Choose Pick';
-  const filter=q('draftFilter').value.trim().toLowerCase();const pool=q('draftPool');pool.innerHTML='';
+  syncDraftView();const filter=q('draftFilter').value.trim().toLowerCase();const pool=q('draftPool');pool.innerHTML='';
   for(const id of state.available??[]){
-    if(filter&&!id.toLowerCase().includes(filter))continue;
+    if(!matchesDraftFilter(id,filter))continue;
     const archetype=getArchetype(id),b=createDraftOption(id,archetype,{banMode:banPhase,disabled:!mine||complete});
     b.onclick=()=>{if(!networkDraftState||networkDraftState.turnSide!==socket?.side)return;banPhase?socket?.submitDraftBan(id):socket?.submitDraftPick(id);};pool.appendChild(b);
   }
@@ -589,6 +590,7 @@ const draftModal=q('draftModal');
 let selectedTeamSize=3;
 let draftState=null;
 let draftAiTimer=null;
+let draftView=DRAFT_DEFAULT_VIEW;
 
 function openMatchSetup(){
   selectedTeamSize=3;
@@ -606,6 +608,26 @@ q('beginDraftButton').onclick=()=>{closeMatchSetup();startLocalDraft(selectedTea
 matchSetupModal.addEventListener('pointerdown',e=>{if(e.target===matchSetupModal)closeMatchSetup();});
 q('draftCancelButton').onclick=()=>{if(!networkDraftState)closeDraft();};
 q('draftFilter').addEventListener('input',()=>networkDraftState?renderNetworkDraft():renderDraft());
+function syncDraftView(){
+  for(const [id,view] of [['draftSimpleButton','simple'],['draftClassicButton','classic']]){
+    const selected=draftView===view,button=q(id);
+    button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));
+  }
+  q('draftPool').classList.toggle('draft-pool-simple',draftView==='simple');
+  q('draftModal').classList.toggle('draft-simple-view',draftView==='simple');
+  const legend=q('draftChartLegend');
+  legend.classList.toggle('hidden',draftView!=='simple');
+  if(draftView==='simple')renderDraftLegend(legend);
+}
+function selectDraftView(view){
+  if(!['simple','classic'].includes(view)||draftView===view)return;
+  draftView=view;if(networkDraftState)renderNetworkDraft();else if(draftState)renderDraft();else syncDraftView();
+}
+q('draftSimpleButton').onclick=()=>selectDraftView('simple');
+q('draftClassicButton').onclick=()=>selectDraftView('classic');
+function matchesDraftFilter(id,filter){
+  return !filter||id.toLowerCase().includes(filter)||translate(id,'fr').toLowerCase().includes(filter);
+}
 draftModal.addEventListener('pointerdown',e=>{if(e.target===draftModal&&!networkDraftState)closeDraft();});
 
 function startLocalDraft(teamSize){
@@ -637,6 +659,7 @@ function draftPortrait(archetype,className='draft-portrait'){
 function createDraftOption(id,archetype,{banMode=false,disabled=false}={}){
   const b=document.createElement('button');b.className=`draft-option${banMode?' ban-mode':''}`;b.disabled=disabled;
   const portrait=draftPortrait(id,'draft-option-portrait');
+  if(draftView==='simple'){renderSimpleDraftCard(b,archetype,portrait);return b;}
   const copy=document.createElement('span');copy.className='draft-option-copy';
   const name=document.createElement('strong');name.textContent=id;
   const desc=document.createElement('small');desc.textContent=archetype?.identity??'ROS2 champion';
@@ -653,8 +676,8 @@ function renderDraft(){
   q('draftTitle').textContent=`Draft — ${battleSizeLabel(size)}`;q('draftTurnChip').textContent=draftComplete()?'Draft complete':(mine?'YOUR PICK':'CPU PICK');q('draftTurnChip').className=`draft-turn-chip ${mine?'mine':'cpu'}`;q('draftProgress').textContent=`${draftState.pickIndex} / ${size*2} picks`;
   const my=q('draftMyPicks'),cpu=q('draftCpuPicks');my.innerHTML='';cpu.innerHTML='';draftState.picksA.forEach(x=>my.appendChild(pickChip(x)));draftState.picksB.forEach(x=>cpu.appendChild(pickChip(x)));
   for(let i=draftState.picksA.length;i<size;i++){const s=document.createElement('span');s.className='draft-pick-chip empty';s.textContent=`Slot ${i+1}`;my.appendChild(s);}for(let i=draftState.picksB.length;i<size;i++){const s=document.createElement('span');s.className='draft-pick-chip empty';s.textContent=`Slot ${i+1}`;cpu.appendChild(s);}
-  const filter=q('draftFilter').value.trim().toLowerCase();const pool=q('draftPool');pool.innerHTML='';
-  for(const id of draftState.pool){if(filter&&!id.toLowerCase().includes(filter))continue;const archetype=getArchetype(id);const b=createDraftOption(id,archetype,{disabled:!mine||draftComplete()});b.onclick=()=>commitDraftPick(SIDE.A,id);pool.appendChild(b);}
+  syncDraftView();const filter=q('draftFilter').value.trim().toLowerCase();const pool=q('draftPool');pool.innerHTML='';
+  for(const id of draftState.pool){if(!matchesDraftFilter(id,filter))continue;const archetype=getArchetype(id);const b=createDraftOption(id,archetype,{disabled:!mine||draftComplete()});b.onclick=()=>commitDraftPick(SIDE.A,id);pool.appendChild(b);}
   q('draftOrderText').textContent=`Order: ${draftState.order.map(side=>side===SIDE.A?'P1':'CPU').join(' → ')}`;
 }
 
@@ -701,4 +724,4 @@ q('matchResultRosterButton').onclick=()=>{if(['PVP','SPECTATOR'].includes(scene.
 // Stage 24D client lineage marker retained for presentation regression coverage.
 
 // Language selection affects the local client only.
-installLocalization(()=>{refreshAbilityCards();scene.refreshLocalizedCanvas?.();});
+installLocalization(()=>{refreshAbilityCards();scene.refreshLocalizedCanvas?.();if(networkDraftState)renderNetworkDraft();else if(draftState)renderDraft();else syncDraftView();});
