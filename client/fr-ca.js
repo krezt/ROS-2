@@ -164,6 +164,18 @@ Simple|Simple
 Classic|Classique
 Filter classes|Filtrer les classes
 Competitive Draft|Sélection compétitive
+Combat Audio|Son du combat
+Audio settings|Réglages audio
+Sound settings|Réglages sonores
+Audio off|Son coupé
+Audio|Audio
+Mute|Couper le son
+Unmute|Rétablir le son
+Master volume|Volume général
+Combat SFX|Effets de combat
+Interface SFX|Effets d’interface
+Test combat sound|Tester un son de combat
+Could not play sound. Try again.|Impossible de jouer le son. Réessayez.
 Each class may be drafted once.|Chaque classe ne peut être choisie qu’une fois.
 ROS2 RANKED LADDER|CLASSEMENT ROS2
 Each battle size has its own independent Elo rating and ladder. Champion win rates are tracked separately for every Ranked format.|Chaque format possède sa propre cote Elo et son propre classement. Le taux de victoire des champions est calculé séparément pour chaque format classé.

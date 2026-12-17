@@ -1,9 +1,9 @@
 {
   "name": "ros2-simulation-core",
-  "version": "0.25.41-stage25ao-competitive-draft",
+  "version": "0.25.42-stage25ap-combat-audio",
   "private": true,
   "type": "module",
-  "description": "Realm of Shinobi 2.0 — Stage 25AO competitive draft, hybrid cards and major spell VFX (English / Canadian French)",
+  "description": "Realm of Shinobi 2.0 — Stage 25AP core combat audio and competitive draft (English / Canadian French)",
   "scripts": {
     "test": "node --test",
     "demo": "node demo/stage23-demo.js",

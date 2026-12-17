@@ -1,3 +1,17 @@
+# Stage 25AP — Core combat audio
+
+Presentation-only follow-up to Stage 25AO. This is the first audio implementation, using the approved original synthesized SFX direction; previous draft, bilingual and VFX improvements remain intact.
+
+- 28 compressed original mono SFX (MP3, 44.1 kHz), including the eight approved audition samples: sword, shield block, critical, fireball, Warhorn, Arcane Ward, Spellbreak and Plague. The bank adds alternative sword/swing samples, arrow, blunt, miss, dodge, magic, poison tick, heal, cast, buff, debuff, control, interruption, KO, revival, electricity and interface selection.
+- Presentation-only mapping from existing replay commands. Hits sound on actual damage (critical replaces normal hit); no hit sound on a miss. Fireball sounds exactly at the visual ground impact, even if the zone is empty. Cast resolutions sound once, not on declaration; echo resolutions are separate and broken ones use interruption. Individual team buffs do not each play another sound. Simultaneous damage/heal/status groups choose one representative cue, with additional same-family deduplication for mass resolutions.
+- Web Audio mixer is non-blocking and uses user-gesture unlock (browser autoplay policy). Sounds are fetched in advance and decoded after the first gesture; playback never delays replay, and unsupported/blocked audio or missing sounds fail silently. The master output has compression, a maximum of eight concurrent voices, per-family throttles and priority (major effects and criticals can preempt routine hits). Modest left/right positioning and pitch/gain variability are presentation-only and do not consume gameplay RNG. Sound pitch/duration is not tied to initiative cycles or replay rate.
+- Audio controls beside the language switch: saved mute, master (65% default), combat (85% default) and interface (45% default) levels, and a combat sound test. Labels are bilingual EN/FR. Sound stops on match reset. Interface selection click is a minimal early UI cue; full draft/result audio and individually authored sound design for every champion spell remain future stages.
+- No authoritative src/ or server/ files, combat rules, RNG, balance, draft rules or network protocol changed. The local client dev server serves MP3 with the correct MIME type.
+- SFX can be regenerated with `python tools/generate-stage25ap-sfx.py` (requires NumPy, SciPy and FFmpeg, only for development; game clients need no extra dependencies).
+- Validation: 727/727 automated tests passed. Tests cover the assets, cue routing, mass ability deduplication, 4v4 replay, voice cap, volume persistence, audio errors, and unchanged command order. Actual browser audio and in-match mixing still need real-device playtesting.
+
+Run `npm run client` and open `http://localhost:8080`. Use Audio → Test combat sound to audition, then play a round. Run `npm test` for regression checks.
+
 # Stage 25AO — Competitive draft overview
 
 Presentation-only follow-up to Stage 25AN. It includes the hybrid ability cards and longer major spell VFX from Stage 25AN.

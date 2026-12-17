@@ -1,6 +1,7 @@
 import { translate } from './i18n.js';
 import { renderAbilityCard } from './ability-cards.js';
 import { buildMajorVfxPlan, majorVfxText, withMajorVfx } from './major-vfx.js';
+import { audioResolutionRoot, withCombatAudio } from './combat-audio.js';
 import { SIDE, TARGET_TYPE, LIFE_STATE } from '../src/constants.js';
 import { createTeamBattleState, abilityIntent } from '../src/playtest-harness.js';
 import { getArchetype, createRosterAbilityDeclaration, ROSTER_IDS } from '../src/roster.js';
@@ -184,6 +185,7 @@ export class RosBattleScene extends Phaser.Scene {
   }
 
   cleanupMatchState({clearBattlefield=true,clearCombatLog=false,dispatchReset=true}={}){
+    this.combatAudio?.stopAll();
     if(this.timerHandle){clearInterval(this.timerHandle);this.timerHandle=null;}
     this.setWaitingForOpponent(false);
     this.networkRoundResult=null;this.spectatorPendingRoundPackage=null;this.busy=false;this.session=null;this.pendingAbility=null;this.selectedActorId=null;this.inspectedUnitId=null;
@@ -1490,6 +1492,7 @@ export class RosBattleScene extends Phaser.Scene {
   }
 
   makePresentationAdapter(){
+    const audioGeneration=this.combatAudio?.generation;
     const run=fn=>async({command})=>{this.logReplayCommand(command);await fn(command);};
     const logOnly=run(async()=>{});
     const adapter=new PhaserPresentationAdapter({scene:this,handlers:{
@@ -1508,7 +1511,7 @@ export class RosBattleScene extends Phaser.Scene {
       [PRESENTATION_COMMAND.CAST_FIZZLE]:run(c=>this.animateCastEnd(c,'FIZZLE')),
       [PRESENTATION_COMMAND.ITEM_CUE]:run(c=>this.animateItemCue(c)),
       [PRESENTATION_COMMAND.SPELL_RESOLUTION]:run(c=>this.animateSpellResolution(c)),
-      [PRESENTATION_COMMAND.SPELL_PROJECTILE]:run(c=>this.animateProjectile(c)),
+      [PRESENTATION_COMMAND.SPELL_PROJECTILE]:run(c=>this.animateProjectile(c,audioGeneration)),
       [PRESENTATION_COMMAND.DAMAGE_FEEDBACK]:run(c=>this.damageFeedback(c)),
       [PRESENTATION_COMMAND.HEAL_FEEDBACK]:run(c=>this.healFeedback(c)),
       [PRESENTATION_COMMAND.SIMULTANEOUS_FEEDBACK]:async({command})=>this.simultaneousFeedback(command),
@@ -1523,10 +1526,25 @@ export class RosBattleScene extends Phaser.Scene {
       [PRESENTATION_COMMAND.CRIT_FEEDBACK]:logOnly,
       '*':logOnly
     }});
-    return withMajorVfx(adapter,this.majorVfxPlan??{starts:new Map(),ends:new Map()},{
+    const audioAdapter=withCombatAudio(adapter,{mixer:this.combatAudio,contextFor:c=>this.replayAudioContext(c)});
+    return withMajorVfx(audioAdapter,this.majorVfxPlan??{starts:new Map(),ends:new Map()},{
       now:()=>this.time.now,
       finish:(beat,elapsed)=>this.animateMajorResolutionFocus(beat,elapsed)
     });
+  }
+
+  replayAudioContext(command){
+    const p=command.payload??{},root=audioResolutionRoot(command,this.replayEventById);
+    const actor=this.unitViews.get(command.actorId),source=this.unitViews.get(root?.actorId)??actor;
+    const actorClass=source?.unit?.archetypeId;
+    const abilityId=String(p.abilityId??p.actionId??root?.payload?.abilityId??root?.payload?.actionId??
+      this.lastActionByActor.get(root?.actorId??command.actorId)??'').toUpperCase();
+    const ability=ROSTER_IDS.includes(actorClass)?getArchetype(actorClass).abilities.find(a=>a.id===abilityId):null;
+    const groupedXs=(p.events??[]).map(e=>this.unitViews.get(e.targetId)?.container?.x).filter(Number.isFinite);
+    const targetX=groupedXs.length?groupedXs.reduce((sum,x)=>sum+x,0)/groupedXs.length:
+      this.unitViews.get(command.targetId)?.container?.x;
+    return {actorClass,abilityId,actorX:actor?.container?.x,targetX,
+      wide:Boolean(ability&&['ALL_ALLIES','ALL_ENEMIES','GROUND'].includes(ability.targetType)),rootId:root?.eventId};
   }
 
   animateMajorResolutionFocus(beat,elapsed){
@@ -1971,7 +1989,7 @@ export class RosBattleScene extends Phaser.Scene {
     return new Promise(resolve=>this.tweens.add({targets:a.container,x:a.container.x+dx/len*9,y:a.container.y+dy/len*9,duration:this.replayDuration(55),yoyo:true,onComplete:resolve}));
   }
 
-  animateProjectile(command){
+  animateProjectile(command,audioGeneration=this.combatAudio?.generation){
     let from=command.payload.from,to=command.payload.to;
     const ability=String(command.payload?.abilityId??command.payload?.actionId??this.lastSpellAbilityByActor.get(command.actorId)??'').toUpperCase();
     if((!from||!to) && ability==='CHAIN_LIGHTNING' && command.payload?.fromTargetId && command.payload?.toTargetId){
@@ -1991,7 +2009,7 @@ export class RosBattleScene extends Phaser.Scene {
     if(ability==='INSULT')return this.animateInsultWave(a,b);
     if(ability==='PIERCING_LIGHT')return this.animateAreaBurst(b,{color:0xfff3ad,radius:70,shape:'LIGHT'});
     if(ability==='VOLLEY')return this.animateArcherVolleyCluster(b);
-    if(ability==='FIREBALL')return this.animateMageFireball(a,b);
+    if(ability==='FIREBALL')return this.animateMageFireball(a,b,audioGeneration);
     if(ability==='METEOR')return this.animateMageMeteorImpact(b);
     if(ability==='POISON_BOLT'){
       const shots=[];
@@ -2043,7 +2061,7 @@ export class RosBattleScene extends Phaser.Scene {
     return new Promise(resolve=>this.tweens.add({targets:[g,flash],alpha:0,duration:this.vfxDuration(170),onComplete:()=>{g.destroy();flash.destroy();resolve();}}));
   }
 
-  animateMageFireball(a,b){
+  animateMageFireball(a,b,audioGeneration=this.combatAudio?.generation){
     const dx=b.x-a.x,dy=b.y-a.y;
     const len=Math.max(1,Math.hypot(dx,dy));
     const ux=dx/len,uy=dy/len;
@@ -2056,6 +2074,8 @@ export class RosBattleScene extends Phaser.Scene {
     fireball.setFlipX(dx>0);
     return new Promise(resolve=>this.tweens.add({targets:fireball,x:x1,y:y1,duration:this.vfxDuration(250),ease:'Quad.easeIn',onComplete:()=>{
       fireball.destroy();
+      // Exactly once at the visible ground impact, even if the area is empty.
+      if(this.combatAudio?.generation===audioGeneration)this.combatAudio?.play('fireball',{pan:Math.max(-.65,Math.min(.65,(b.x-425)/425*.65))});
       const blast=this.add.image(b.x,b.y-20,'vfx-mage-fireball-impact').setOrigin(.5).setScale(.62).setAlpha(.98).setDepth(12);
       this.tweens.add({targets:blast,scale:.74,alpha:0,duration:this.vfxDuration(520),ease:'Sine.easeOut',onComplete:()=>{blast.destroy();resolve();}});
     }}));

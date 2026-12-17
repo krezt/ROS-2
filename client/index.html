@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Realm of Shinobi 2.0 — Stage 25AO — Competitive Draft</title>
+  <title>Realm of Shinobi 2.0 — Stage 25AP — Combat Audio</title>
   <link rel="stylesheet" href="./styles.css">
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.js"></script>
 </head>
@@ -27,7 +27,18 @@
       <label for="playerNameInput">PLAYER</label>
       <input id="playerNameInput" maxlength="20" autocomplete="nickname" spellcheck="false" placeholder="Your name">
     </div>
-    <div class="language-mode-group"><div class="language-switch" role="group" aria-label="Language / Langue" data-i18n-ignore><button id="languageEn" type="button" lang="en" aria-pressed="true">English</button><span aria-hidden="true">/</span><button id="languageFr" type="button" lang="fr-CA" aria-pressed="false">Français</button></div>
+    <div class="language-mode-group"><div class="topbar-preferences"><div class="language-switch" role="group" aria-label="Language / Langue" data-i18n-ignore><button id="languageEn" type="button" lang="en" aria-pressed="true">English</button><span aria-hidden="true">/</span><button id="languageFr" type="button" lang="fr-CA" aria-pressed="false">Français</button></div>
+      <details class="audio-controls" id="audioControls">
+        <summary id="audioSummary" title="Audio settings">Audio</summary>
+        <div class="audio-settings-panel">
+          <div class="audio-settings-head"><strong>Sound settings</strong><button type="button" id="audioMuteButton" aria-pressed="false">Mute</button></div>
+          <label class="audio-slider" for="audioMaster">Master volume <output id="audioMasterValue" for="audioMaster" aria-hidden="true">65%</output><input id="audioMaster" type="range" min="0" max="100" step="5" value="65"></label>
+          <label class="audio-slider" for="audioCombat">Combat SFX <output id="audioCombatValue" for="audioCombat" aria-hidden="true">85%</output><input id="audioCombat" type="range" min="0" max="100" step="5" value="85"></label>
+          <label class="audio-slider" for="audioUi">Interface SFX <output id="audioUiValue" for="audioUi" aria-hidden="true">45%</output><input id="audioUi" type="range" min="0" max="100" step="5" value="45"></label>
+          <button type="button" id="audioTestButton">Test combat sound</button><small id="audioTestStatus" role="status"></small>
+        </div>
+      </details>
+    </div>
     <div id="modeButtons">
       <button id="rosterButton" class="roster-button">1P ROSTER</button>
       <button id="onePlayerDraftButton">1P DRAFT</button>

@@ -1,5 +1,6 @@
 import { installLocalization, translate } from './i18n.js';
 import { refreshAbilityCards } from './ability-cards.js';
+import { CombatAudio } from './combat-audio.js';
 import { DRAFT_DEFAULT_VIEW, renderDraftLegend, renderSimpleDraftCard } from './draft-overview.js';
 import { ROSTER_IDS, getArchetype } from '../src/roster.js';
 import { SIDE } from '../src/constants.js';
@@ -9,9 +10,42 @@ import { CoordinatorSocket } from './network-client.js';
 
 if(!globalThis.Phaser){document.getElementById('statusLine').textContent='Phaser failed to load. The Stage 25D client uses the Phaser CDN for the browser presentation layer.';throw new Error('Phaser unavailable');}
 const scene=new RosBattleScene();
+const combatAudio=new CombatAudio();scene.combatAudio=combatAudio;combatAudio.preload();
 new Phaser.Game({type:Phaser.AUTO,parent:'game',backgroundColor:'#080b10',scene:[scene],scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH,width:850,height:560},render:{pixelArt:true,antialias:false}});
 
 const q=id=>document.getElementById(id);
+// Unlock Web Audio on a real click/touch/key gesture; no autoplay or blocking
+// network calls within the deterministic round/replay flow.
+for(const event of ['pointerdown','touchend','keydown','click'])document.addEventListener(event,()=>combatAudio.unlock(),{capture:true,passive:true});
+function syncAudioControls(){
+  const settings=combatAudio.settings;
+  for(const [key,id] of [['master','audioMaster'],['combat','audioCombat'],['ui','audioUi']]){
+    const value=Math.round(settings[key]*100);q(id).value=String(value);q(id+'Value').textContent=value+'%';
+  }
+  q('audioMuteButton').textContent=settings.muted?'Unmute':'Mute';
+  q('audioMuteButton').setAttribute('aria-pressed',String(settings.muted));
+  q('audioSummary').textContent=settings.muted?'Audio off':'Audio';
+  q('audioSummary').classList.toggle('audio-muted',settings.muted);
+  q('audioTestButton').disabled=settings.muted||!settings.master||!settings.combat;
+}
+for(const [key,id] of [['master','audioMaster'],['combat','audioCombat'],['ui','audioUi']]){
+  q(id).addEventListener('input',()=>{combatAudio.setSettings({[key]:Number(q(id).value)/100});syncAudioControls();});
+}
+q('audioMuteButton').onclick=()=>{combatAudio.setSettings({muted:!combatAudio.settings.muted});syncAudioControls();};
+q('audioTestButton').onclick=async()=>{
+  q('audioTestStatus').textContent='';combatAudio.unlock();await combatAudio.ready;
+  if(!combatAudio.play('sword')&&!combatAudio.settings.muted)q('audioTestStatus').textContent='Could not play sound. Try again.';
+};
+document.addEventListener('click',event=>{
+  const button=event.target.closest?.('button');
+  if(button&&!button.disabled&&!button.closest('#audioControls'))combatAudio.play('ui_select',{channel:'ui'});
+});
+document.addEventListener('pointerdown',event=>{
+  const panel=q('audioControls');if(panel?.open&&!panel.contains(event.target))panel.open=false;
+});
+document.addEventListener('keydown',event=>{if(event.key==='Escape')q('audioControls').open=false;});
+syncAudioControls();
+
 const COORDINATOR_URL='wss://ros2-coordinator.onrender.com/ws';
 let socket=null,reconnectTimer=null;
 let activeLogTab='combat',chatUnread=0,chatCollapsed=false,combatLogCollapsed=false;
