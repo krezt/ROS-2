@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
-import {AUDIO_DEFAULTS,SOUND_BANK,CombatAudio,combatAudioCues,normalizeAudioSettings,withCombatAudio,audioResolutionRoot} from '../client/combat-audio.js';
+import {AUDIO_DEFAULTS,MUSIC_TRACK,SOUND_BANK,CombatAudio,combatAudioCues,normalizeAudioSettings,withCombatAudio,audioResolutionRoot} from '../client/combat-audio.js';
 import {translate} from '../client/i18n.js';
 import {createBattleState,createRosterUnit,createRosterAbilityDeclaration,createHoldDeclaration,createRoundSimulation,createRosterCombatScheduler,getAbility,ROSTER_IDS,getArchetype} from '../src/index.js';
 import {buildPresentationTimeline,ReplayController,RecordingPresentationAdapter} from '../src/presentation.js';
 
 const cues=(type,payload={},context={})=>combatAudioCues({type,payload},context).map(c=>c.key);
-test('Stage25AP all 28 compressed original SFX exist and settings validate',()=>{
-  const names=new Set(Object.values(SOUND_BANK).flatMap(s=>s.files));assert.equal(names.size,28);
+test('Stage25AP all 42 compressed original SFX exist and settings validate',()=>{
+  const names=new Set(Object.values(SOUND_BANK).flatMap(s=>s.files));assert.equal(names.size,42);
   for(const n of names)assert.ok(statSync(new URL('../client/assets/sfx/'+n+'.mp3',import.meta.url)).size>500,n);
   assert.deepEqual(normalizeAudioSettings(),AUDIO_DEFAULTS);
-  assert.deepEqual(normalizeAudioSettings({master:9,combat:-1,ui:NaN,muted:true}),{master:1,combat:0,ui:.45,muted:true});
+  assert.deepEqual(normalizeAudioSettings({master:9,combat:-1,ui:NaN,muted:true}),{master:1,combat:0,ui:.45,music:.25,muted:true});
   assert.equal(normalizeAudioSettings({master:'0.2'}).master,.65);
 });
 test('Stage25AP authoritative replay cues distinguish attack, crit, shield, miss, dodge, magic and silence',()=>{
@@ -64,7 +64,7 @@ test('Stage25AP fake Web Audio context validates unlock, variation, voice cap, v
   let saved;const storage={getItem:()=>null,setItem:(k,v)=>saved=JSON.parse(v)};
   const mixer=new CombatAudio({storage,contextFactory:()=>ctx,fetcher:async()=>({ok:true,arrayBuffer:async()=>new ArrayBuffer(10)}),random:()=>.25,maxVoices:2});
   mixer.preload();assert.equal(mixer.play('sword'),false);
-  mixer.unlock();await mixer.ready;assert.equal(resumes,1);assert.equal(mixer.buffers.size,28);
+  mixer.unlock();await mixer.ready;assert.equal(resumes,1);assert.equal(mixer.buffers.size,43);
   assert.equal(mixer.play('sword'),true);const first=mixer.lastFile.get('sword');
   ctx.currentTime+=.1;assert.equal(mixer.play('sword'),true);assert.notEqual(mixer.lastFile.get('sword'),first);
   assert.equal(mixer.voices.size,2);assert.equal(mixer.play('swing'),false);
@@ -106,6 +106,6 @@ test('Stage25AP scene hooks, controls and French labels are present, with fireba
   const scene=readFileSync(new URL('../client/ros2-scene.js',import.meta.url),'utf8'),main=readFileSync(new URL('../client/main.js',import.meta.url),'utf8'),html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8');
   assert.match(scene,/withCombatAudio\(adapter/);assert.match(scene,/fireball\.destroy\(\);[\s\S]*?\.play\('fireball'/);assert.match(scene,/combatAudio\?\.stopAll\(\)/);
   assert.match(main,/scene\.combatAudio=combatAudio/);assert.match(main,/await combatAudio\.ready/);
-  for(const id of ['audioMaster','audioCombat','audioUi','audioMuteButton','audioTestButton'])assert.match(html,new RegExp('id="'+id+'"'));
-  for(const label of ['Audio off','Master volume','Combat SFX','Interface SFX','Mute','Unmute','Test combat sound'])assert.notEqual(translate(label,'fr'),label);
+  for(const id of ['audioMaster','audioCombat','audioUi','audioMusic','audioMuteButton','audioTestButton'])assert.match(html,new RegExp('id="'+id+'"'));
+  for(const label of ['Audio off','Master volume','Combat SFX','Interface SFX','Music volume','Mute','Unmute','Test combat sound'])assert.notEqual(translate(label,'fr'),label);
 });

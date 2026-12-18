@@ -1,8 +1,9 @@
-// Stage 25AP — strictly client-side audio. No simulation/RNG dependencies.
+// Stage 25AQ — strictly client-side audio. No simulation/RNG dependencies.
 import { ABILITY_EFFECTS } from './ability-cards.js';
 
-export const AUDIO_DEFAULTS=Object.freeze({muted:false,master:.65,combat:.85,ui:.45});
-const STORAGE_KEY='ros2-audio-v1';
+export const AUDIO_DEFAULTS=Object.freeze({muted:false,master:.65,combat:.85,ui:.45,music:.25});
+const STORAGE_KEY='ros2-audio-v1'; // migrate old preferences via normalizeAudioSettings
+export const MUSIC_TRACK='music_nightfall';
 const family=(files,priority,gain=1,variation=.055,limit=2)=>({files,priority,gain,variation,limit});
 export const SOUND_BANK=Object.freeze({
   sword:family(['sword_1','sword_2','sword_3'],3,.80),
@@ -10,7 +11,7 @@ export const SOUND_BANK=Object.freeze({
   arrow:family(['arrow'],1,.56,.08,1),
   blunt:family(['blunt'],3,.82),
   block:family(['block'],4,.83),
-  critical:family(['critical'],8,.98,.04,1),
+  critical:family(['critical','critical_2','critical_3'],8,.98,.025,1),
   dodge:family(['dodge'],4,.75),
   miss:family(['miss'],2,.60,.07,1),
   magic_hit:family(['magic_hit'],3,.82),
@@ -29,12 +30,14 @@ export const SOUND_BANK=Object.freeze({
   ko:family(['ko'],7,.87,.04,1),
   revive:family(['revive'],8,.95,.02,1),
   electric:family(['electric'],4,.80,.06,1),
+  // Each champion has a distinctive non-verbal ritual voice.
+  ...Object.fromEntries(['warrior','barbarian','rogue','cleric','mage','paladin','archer','monk','necromancer','mystic','shinobi','electromancer'].map(id=>['voice_'+id,family(['voice_'+id],6,.79,.018,1)])),
   ui_select:family(['ui_select'],0,.65,.04,1)
 });
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 function safeStorage(){try{return globalThis.localStorage;}catch{return null;}}
 export function normalizeAudioSettings(input={}){
-  return {muted:input?.muted===true,...Object.fromEntries(['master','combat','ui'].map(k=>[k,typeof input?.[k]==='number'&&Number.isFinite(input[k])?clamp(input[k],0,1):AUDIO_DEFAULTS[k]]))};
+  return {muted:input?.muted===true,...Object.fromEntries(['master','combat','ui','music'].map(k=>[k,typeof input?.[k]==='number'&&Number.isFinite(input[k])?clamp(input[k],0,1):AUDIO_DEFAULTS[k]]))};
 }
 function readSettings(storage){try{return normalizeAudioSettings(JSON.parse(storage?.getItem(STORAGE_KEY)||'{}'));}catch{return {...AUDIO_DEFAULTS};}}
 function defaultContext(){const C=globalThis.AudioContext??globalThis.webkitAudioContext;return C?new C():null;}
@@ -44,11 +47,11 @@ export class CombatAudio {
   constructor({storage=safeStorage(),contextFactory=defaultContext,fetcher=globalThis.fetch?.bind(globalThis),random=Math.random,maxVoices=8}={}){
     this.storage=storage;this.contextFactory=contextFactory;this.fetcher=fetcher;this.random=random;this.maxVoices=maxVoices;
     this.settings=readSettings(storage);this.bytes=new Map();this.buffers=new Map();this.voices=new Set();this.lastPlayed=new Map();
-    this.lastFile=new Map();this.generation=0;this.ctx=null;this.decoding=false;this.ready=Promise.resolve();
+    this.lastFile=new Map();this.generation=0;this.ctx=null;this.musicSource=null;this.decoding=false;this.ready=Promise.resolve();
   }
   preload(){
     if(!this.fetcher)return;
-    for(const name of new Set(Object.values(SOUND_BANK).flatMap(s=>s.files))){
+    for(const name of new Set([...Object.values(SOUND_BANK).flatMap(s=>s.files),MUSIC_TRACK])){
       if(this.bytes.has(name))continue;
       // Fetch early, decode only after a user gesture creates the audio context.
       this.bytes.set(name,Promise.resolve().then(()=>this.fetcher(assetURL(name))).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
@@ -59,34 +62,52 @@ export class CombatAudio {
       if(!this.ctx){
         this.ctx=this.contextFactory();if(!this.ctx)return;
         const c=this.ctx;
-        this.masterGain=c.createGain();this.combatGain=c.createGain();this.uiGain=c.createGain();
+        this.masterGain=c.createGain();this.combatGain=c.createGain();this.uiGain=c.createGain();this.musicGain=c.createGain();
         const compressor=c.createDynamicsCompressor();
         compressor.threshold.value=-18;compressor.knee.value=14;compressor.ratio.value=6;compressor.attack.value=.005;compressor.release.value=.16;
-        this.combatGain.connect(this.masterGain);this.uiGain.connect(this.masterGain);this.masterGain.connect(compressor);compressor.connect(c.destination);
+        this.combatGain.connect(this.masterGain);this.uiGain.connect(this.masterGain);this.musicGain.connect(this.masterGain);this.masterGain.connect(compressor);compressor.connect(c.destination);
         this.applyGains(true);
       }
       // Call resume directly during the gesture, not after asynchronous fetch/decode.
-      if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')Promise.resolve(this.ctx.resume()).catch(()=>{});
+      if(this.ctx.state==='suspended'||this.ctx.state==='interrupted')Promise.resolve(this.ctx.resume()).then(()=>this.startMusic()).catch(()=>{});
       if(!this.decoding){
         this.decoding=true;this.preload();
         this.ready=Promise.all([...this.bytes].map(([name,promise])=>
-          promise.then(bytes=>bytes?this.ctx.decodeAudioData(bytes.slice(0)):null).then(buffer=>{if(buffer)this.buffers.set(name,buffer);}).catch(()=>{})
+          promise.then(bytes=>bytes?this.ctx.decodeAudioData(bytes.slice(0)):null).then(buffer=>{if(buffer){this.buffers.set(name,buffer);if(name===MUSIC_TRACK)this.startMusic();}}).catch(()=>{})
         ));
       }
-    }catch{this.ctx=null;} // Unsupported or blocked audio must never stop a replay.
+      this.startMusic();
+    }catch{this.ctx=null;this.musicSource=null;} // Unsupported or blocked audio must never stop a replay.
   }
   applyGains(immediate=false){
     if(!this.ctx||!this.masterGain)return;
     const now=this.ctx.currentTime;
-    for(const [node,val] of [[this.masterGain,this.settings.muted?0:this.settings.master],[this.combatGain,this.settings.combat],[this.uiGain,this.settings.ui]]){
+    for(const [node,val] of [[this.masterGain,this.settings.muted?0:this.settings.master],[this.combatGain,this.settings.combat],[this.uiGain,this.settings.ui],[this.musicGain,this.settings.music]]){
       if(immediate)node.gain.value=val;else{node.gain.cancelScheduledValues(now);node.gain.setTargetAtTime(val,now,.015);}
     }
   }
   setSettings(patch){
     this.settings=normalizeAudioSettings({...this.settings,...patch});
     try{this.storage?.setItem(STORAGE_KEY,JSON.stringify(this.settings));}catch{}
-    try{this.applyGains();}catch{}
+    try{this.applyGains();this.startMusic();}catch{}
     return {...this.settings};
+  }
+  startMusic(){
+    // The soundtrack is its own looping source, independent of the combat
+    // voice budget, match resets, replay speed, or asynchronous replay work.
+    try{
+      const ctx=this.ctx,buffer=this.buffers.get(MUSIC_TRACK);
+      if(this.musicSource||!buffer||!ctx||ctx.state!=='running'||this.settings.muted||!this.settings.master||!this.settings.music)return false;
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;source.loop=true;source.connect(this.musicGain);
+      // The track is exactly 48 seconds before MP3 encoding. Trim trailing
+      // decoder padding only when present, otherwise play the whole buffer.
+      if(buffer.duration>=48&&buffer.duration<48.1)source.loopEnd=48;
+      source.onended=()=>{if(this.musicSource===source)this.musicSource=null;try{source.disconnect();}catch{}};
+      this.musicSource=source;
+      try{source.start();}catch{source.onended();return false;}
+      return true;
+    }catch{return false;}
   }
   stopVoice(voice,fade=true){
     if(!this.voices.delete(voice))return;
@@ -146,6 +167,8 @@ const HARD_STATUS=new Set(['stun','silence','taunt','berserk','root','suppressio
 
 function castCue(ability,context){
   const key=SIGNATURES[ability];if(key)return cue(key,context.wide?425:context.actorX);
+  const voice='voice_'+String(context.actorClass??'').toLowerCase();
+  if(SOUND_BANK[voice])return cue(voice,context.wide?425:context.actorX);
   const type=ABILITY_EFFECTS[ability]?.[0];
   const kind=type==='buff'||type==='cleanse'?'buff':type==='debuff'?'debuff':type==='control'||type==='hardControl'?'control':'cast';
   return cue(kind,context.wide?425:context.actorX);

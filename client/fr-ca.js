@@ -174,6 +174,7 @@ Unmute|Rétablir le son
 Master volume|Volume général
 Combat SFX|Effets de combat
 Interface SFX|Effets d’interface
+Music volume|Volume de la musique
 Test combat sound|Tester un son de combat
 Could not play sound. Try again.|Impossible de jouer le son. Réessayez.
 Each class may be drafted once.|Chaque classe ne peut être choisie qu’une fois.

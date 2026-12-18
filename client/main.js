@@ -19,7 +19,7 @@ const q=id=>document.getElementById(id);
 for(const event of ['pointerdown','touchend','keydown','click'])document.addEventListener(event,()=>combatAudio.unlock(),{capture:true,passive:true});
 function syncAudioControls(){
   const settings=combatAudio.settings;
-  for(const [key,id] of [['master','audioMaster'],['combat','audioCombat'],['ui','audioUi']]){
+  for(const [key,id] of [['master','audioMaster'],['combat','audioCombat'],['ui','audioUi'],['music','audioMusic']]){
     const value=Math.round(settings[key]*100);q(id).value=String(value);q(id+'Value').textContent=value+'%';
   }
   q('audioMuteButton').textContent=settings.muted?'Unmute':'Mute';
@@ -28,7 +28,7 @@ function syncAudioControls(){
   q('audioSummary').classList.toggle('audio-muted',settings.muted);
   q('audioTestButton').disabled=settings.muted||!settings.master||!settings.combat;
 }
-for(const [key,id] of [['master','audioMaster'],['combat','audioCombat'],['ui','audioUi']]){
+for(const [key,id] of [['master','audioMaster'],['combat','audioCombat'],['ui','audioUi'],['music','audioMusic']]){
   q(id).addEventListener('input',()=>{combatAudio.setSettings({[key]:Number(q(id).value)/100});syncAudioControls();});
 }
 q('audioMuteButton').onclick=()=>{combatAudio.setSettings({muted:!combatAudio.settings.muted});syncAudioControls();};

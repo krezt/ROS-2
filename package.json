@@ -1,9 +1,9 @@
 {
   "name": "ros2-simulation-core",
-  "version": "0.25.42-stage25ap-combat-audio",
+  "version": "0.25.44-stage25ar-streamlined-draft",
   "private": true,
   "type": "module",
-  "description": "Realm of Shinobi 2.0 — Stage 25AP core combat audio and competitive draft (English / Canadian French)",
+  "description": "Realm of Shinobi 2.0 — Stage 25AR streamlined draft and eerie soundscape (English / Canadian French)",
   "scripts": {
     "test": "node --test",
     "demo": "node demo/stage23-demo.js",

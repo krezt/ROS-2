@@ -1,3 +1,27 @@
+# Stage 25AR — Streamlined draft profiles
+
+Small client-only follow-up to Stage 25AQ. The default Simple draft view is now designed for quick comparison instead of per-ability inspection.
+
+- Each compact card shows the existing champion portrait, localized name, a two-word playstyle, HP, Quickness and available starting swings, plus one larger pie chart. No ability names, proc percentages, proc badges, secondary-effect dots or per-ability rows.
+- The shared bilingual legend identifies six categories: **Attacks** (standard/basic attacks and direct non-spell offensive abilities), **Damage spells** (offensive spells), **Buffs & heals** (including protection and cleanse), **Control**, **Debuffs**, and **Utility**. Every playable ability is assigned to one category by its existing primary tactical purpose. Hybrids are not double-counted. For example, Plague is an offensive spell and Plague Detonation retains its utility classification. Each colour forms a single contiguous sector; no per-ability gaps or proc shading. This is kit composition, not damage output, proc strength, or an assessment of a champion's power.
+- All twelve classes have hand-authored EN/FR two-word playstyles. Pie category counts are available in a localized hover tooltip and accessible summary without adding clutter to the visible cards. Stats are unchanged; the layout continues to adapt from four columns to three, two and one according to viewport width.
+- Classic draft descriptions, local and network pick/ban behaviour, combat ability cards, all audio/VFX, rules, balance, server files and game data remain unchanged.
+- Validation: 730/730 tests passed, including draft classification for all 72 playable abilities, exact sector weights, order independence, role translations, three base roster stats, compact card structure, and existing pick/ban wiring. Real-device layout checks on iPad/Chromebook remain recommended.
+
+# Stage 25AQ — Eerie soundscape
+
+Presentation-only follow-up to Stage 25AP: a more visceral and atmospheric audio update.
+
+- Replaced the ringing blade hits and shield clangs with three damped slash variants, deeper blunt/body thuds and a muted shield block. Three distinct critical-hit clips combine weight, cutting friction and a short breathy gasp; a critical still replaces the ordinary hit. Knockouts have a restrained breath/exertion tail.
+- Twelve distinct champion casting voices are original synthesized, non-verbal OH/AH/MM timbres: deep ritual vocals for Warrior, Barbarian, Monk and Paladin; stealthy breath for Rogue, Archer and Shinobi; spectral voices for Cleric, Mage, Necromancer, Mystic and Electromancer. Warhorn, Arcane Ward, Mental Breakdown and Plague retain dedicated signature cues, now with eerie layered vocals. Generic cast/buff/debuff/control, healing and revival are also refreshed. These are procedural formant-synthesized voices, not recordings of voice actors.
+- **Nightfall** is an original 16-bar, 48-second looping lo-fi instrumental at 80 BPM: warm electric-piano chords, quiet bass, brushed percussion, distant pad and light record texture. No licensed music, samples or services are required. It starts after the first user gesture, loops in menus/drafts/combat and is not tied to replay speed or combat resets.
+- The bilingual Audio menu now has a separate **Music volume / Volume de la musique** slider (25% default). Existing audio preferences migrate automatically; music can be set to zero without muting combat or interface sounds. Global mute/master affect all channels. The music source is independent of the eight combat/UI voices and cannot make replay wait.
+- 42 compressed original SFX plus one stereo music file; the full sound bank can be rebuilt with `python tools/generate-stage25ap-sfx.py`, followed by `python tools/generate-stage25aq-soundscape.py` (NumPy, SciPy and FFmpeg are development-only). The optional `--audition PATH.mp3` produces the listening reel. Audition order: 2 slashes, blunt thud, shield block, 3 critical gasps, Monk, Barbarian, Cleric, Necromancer, Mystic, Electromancer, Warhorn, Arcane Ward, Plague, then 24 seconds of Nightfall.
+- No changes to authoritative src/ or server/ files, combat rules, hit/critical calculations, initiative, targeting, balance, draft UI, VFX timing, network protocol or English/French gameplay content.
+- Validation: 730/730 automated tests pass; all audio assets decode successfully with FFmpeg. Tests cover all playable champion cast routing, music preference migration, gesture gate, independent music gain, looping source and reset behaviour, plus previous replay regressions. Real-device listening and in-match mixing remain recommended.
+
+Run `npm run client` and open `http://localhost:8080`. Tap/click once to enable audio, then use Audio → Music volume or Test combat sound. Run `npm test` for regression checks.
+
 # Stage 25AP — Core combat audio
 
 Presentation-only follow-up to Stage 25AO. This is the first audio implementation, using the approved original synthesized SFX direction; previous draft, bilingual and VFX improvements remain intact.
