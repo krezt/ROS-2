@@ -1,5 +1,5 @@
 export const PROTOCOL_VERSION = 2;
-export const RULESET_VERSION = 'ros2-direct-stats-2.2';
+export const RULESET_VERSION = 'ros2-direct-stats-2.3';
 
 export const SIDE = Object.freeze({
   A: 'A',

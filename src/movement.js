@@ -670,6 +670,43 @@ function directAwayCandidates(state, actorId, threatId, rangeOverride = null) {
 }
 
 /**
+ * Mystic-only escape routing. Search the legal orthogonal grid, including
+ * inward steps, but require a destination farther from the threat than the
+ * trapped starting square. Commit to the chosen destination until reached
+ * (or blocked), so the next retreat cannot simply undo the setup step.
+ * Canonical neighbor/goal ordering makes this search RNG-free.
+ */
+function mysticEscapeRoute(state, actor, threat, range, committed) {
+  const start=actor.position, before=manhattanDistance(start,threat.position);
+  const queue=[{...start,depth:0,first:null,distance:before}];
+  const seen=new Set([cellKey(start.row,start.col)]);
+  for(let head=0;head<queue.length;head++){
+    const current=queue[head];
+    for(const next of orthogonalNeighbors(state.board,current).sort(comparePositions)){
+      const key=cellKey(next.row,next.col), distance=manhattanDistance(next,threat.position);
+      if(seen.has(key)||distance>range||!isCellOpen(state,next.row,next.col,{ignoreUnitId:actor.unitId}))continue;
+      seen.add(key);
+      queue.push({...next,depth:current.depth+1,first:current.first??{...next},distance});
+    }
+  }
+  const active=committed?.threatId===threat.unitId;
+  let goal=active?queue.find(p=>p.depth>0&&p.row===committed.row&&p.col===committed.col):null;
+  if(!goal){
+    const candidates=queue.filter(p=>p.depth>0&&p.distance>before);
+    // Prefer a route that gains two squares or escapes melee reach, rather
+    // than returning to the original corner after just one inward square.
+    const desired=Math.min(range,Math.max(before+2,threat.weapon.weaponRange+2));
+    const safer=candidates.filter(p=>p.distance>=desired);
+    goal=(safer.length?safer:candidates).sort((a,b)=>a.depth-b.depth||b.distance-a.distance||comparePositions(a,b))[0];
+  }
+  if(!goal)return null;
+  const to=goal.first;
+  return {to,threatDistanceAfter:manhattanDistance(to,threat.position),
+    escapeMode:active?'ESCAPE_ROUTE':'ESCAPE_SETUP',
+    escapeGoal:to.row===goal.row&&to.col===goal.col?null:{row:goal.row,col:goal.col,threatId:threat.unitId}};
+}
+
+/**
  * Stage-8 Throwing-Dagger retreat planner.
  *
  * Priority:
@@ -680,7 +717,7 @@ function directAwayCandidates(state, actorId, threatId, rangeOverride = null) {
  * The chosen square must keep the threat inside weaponRange so the promised
  * attack/counter can still occur immediately after the retreat.
  */
-export function planThreatRetreatStep(state, actorId, threatId, { rng = null, range = null } = {}) {
+export function planThreatRetreatStep(state, actorId, threatId, { rng = null, range = null, escapeGoal = null, queryOnly = false } = {}) {
   assertBattlefieldInvariants(state);
   const actor = requireUnit(state, actorId, 'actor');
   const threat = requireUnit(state, threatId, 'threat');
@@ -705,6 +742,12 @@ export function planThreatRetreatStep(state, actorId, threatId, { rng = null, ra
   if (actor.resources.attacksRemaining <= 0) return Object.freeze({ ...base, result: KITE_RESULT.NO_ATTACKS });
   if (isRooted(actor) || actor.resources.movementRemaining <= 0) return Object.freeze({ ...base, result: KITE_RESULT.NO_MOVEMENT });
 
+  const canEscape=actor.archetypeId==='Mystic' && threat.weapon.mode==='MELEE';
+  const committed=canEscape&&escapeGoal?.threatId===threatId;
+  if(committed){
+    const route=mysticEscapeRoute(state,actor,threat,effectiveRange,escapeGoal);
+    if(route)return Object.freeze({...base,...route,result:KITE_RESULT.MOVE});
+  }
   const direct = directAwayCandidates(state, actorId, threatId, effectiveRange)
     .filter((pos) => pos.threatDistance > distanceBefore);
 
@@ -728,11 +771,17 @@ export function planThreatRetreatStep(state, actorId, threatId, { rng = null, ra
     }
   }
 
-  if (best.length === 0) return Object.freeze({ ...base, result: KITE_RESULT.NO_LEGAL_RETREAT });
+  if (best.length === 0) {
+    if(canEscape&&distanceBefore<=threat.weapon.weaponRange+1){
+      const route=mysticEscapeRoute(state,actor,threat,effectiveRange,null);
+      if(route)return Object.freeze({...base,...route,result:KITE_RESULT.MOVE});
+    }
+    return Object.freeze({ ...base, result: KITE_RESULT.NO_LEGAL_RETREAT });
+  }
 
   let chosen = best[0];
   const tieBroken = best.length > 1;
-  if (tieBroken) {
+  if (tieBroken && !queryOnly) {
     invariant(rng && typeof rng.choose === 'function',
       'Equal Throwing-Dagger retreat squares require synchronized gameplay RNG.', {
         actorId,
@@ -753,23 +802,16 @@ export function planThreatRetreatStep(state, actorId, threatId, { rng = null, ra
   });
 }
 
-export function hasLegalThreatRetreatStep(state, actorId, threatId, { range = null } = {}) {
-  const actor = requireUnit(state, actorId, 'actor');
-  const threat = requireUnit(state, threatId, 'threat');
-  if (!actor || !threat || actor.lifeState !== LIFE_STATE.ALIVE || threat.lifeState !== LIFE_STATE.ALIVE) return false;
-  if (actor.resources.attacksRemaining <= 0 || actor.resources.movementRemaining <= 0 || isRooted(actor)) return false;
-
-  const effectiveRange = Number.isFinite(range) ? Math.max(0, Number(range)) : actor.weapon.weaponRange;
-  const distanceBefore = manhattanDistance(actor.position, threat.position);
-  return orthogonalNeighbors(state.board, actor.position)
-    .filter((pos) => isCellOpen(state, pos.row, pos.col, { ignoreUnitId: actorId }))
-    .map((pos) => ({ ...pos, distance: manhattanDistance(pos, threat.position) }))
-    .some((pos) => pos.distance >= distanceBefore && pos.distance <= effectiveRange);
+export function hasLegalThreatRetreatStep(state, actorId, threatId, { range = null, escapeGoal = null } = {}) {
+  const actor=state.units[actorId], threat=state.units[threatId];
+  if(!actor||!threat||actor.lifeState!==LIFE_STATE.ALIVE||threat.lifeState!==LIFE_STATE.ALIVE)return false;
+  return planThreatRetreatStep(state,actorId,threatId,{range,escapeGoal,queryOnly:true}).result===KITE_RESULT.MOVE;
 }
 
 /** Execute exactly one authoritative Stage-8 retreat step. */
-export function advanceThreatRetreatOneStep(state, actorId, threatId, { rng = null, range = null } = {}) {
-  const plan = planThreatRetreatStep(state, actorId, threatId, { rng, range });
+export function advanceThreatRetreatOneStep(state, actorId, threatId, { rng = null, range = null, escapeState = null } = {}) {
+  const plan = planThreatRetreatStep(state, actorId, threatId, { rng, range, escapeGoal:escapeState?.kiteEscapeGoal });
+  if(escapeState)escapeState.kiteEscapeGoal=plan.escapeGoal??null;
   if (plan.result !== KITE_RESULT.MOVE) {
     return Object.freeze({ ...plan, moved: false, movementBefore: null, movementAfter: null });
   }

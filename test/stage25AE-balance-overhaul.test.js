@@ -19,7 +19,7 @@ test('Stage25AE base HP and key weapon chassis values match the new balance pass
   const archer=getArchetype('Archer');
   assert.equal(archer.combat.attacksMax,6);
   assert.deepEqual([archer.weapon.attackBaseMin,archer.weapon.attackBaseMax],[80,150]);
-  assert.equal(getAbility('Archer','ARCHER_ATTACK').basicStyle,undefined);
+  assert.deepEqual(getAbility('Archer','ARCHER_ATTACK').basicStyle,{ordinaryKite:true});
   const barb=getArchetype('Barbarian');assert.deepEqual([barb.weapon.attackBaseMin,barb.weapon.attackBaseMax],[80,110]);
   const rogue=getArchetype('Rogue');assert.ok(Math.abs((rogue.stats.CRIT+rogue.weapon.critBonus)-.15)<1e-12);
   const electro=getArchetype('Electromancer');assert.deepEqual([electro.weapon.attackBaseMin,electro.weapon.attackBaseMax],[20,40]);

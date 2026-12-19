@@ -468,8 +468,8 @@ pairs.push(...[
     "Pression physique à longue portée : précision, marques, contrôle à distance et tirs de zone."
   ],
   [
-    "Standard bow attack at 100% weapon damage.",
-    "Attaque d’arc normale à 100 % des dégâts d’arme."
+    "Standard bow attack at 100% weapon damage. Retreats before shots when possible, staying within Range 6.",
+    "Attaque d’arc normale à 100 % des dégâts d’arme. Recule avant de tirer lorsque possible, tout en restant à portée 6."
   ],
   [
     "2-cycle support spell: immediately heal 10% max HP, grant ATK Up for 4 rounds, and apply 10% max-HP Regen for 3 rounds.",

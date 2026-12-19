@@ -1,37 +1,32 @@
-// Stage 25AQ — strictly client-side audio. No simulation/RNG dependencies.
+// Stage 25AS — strictly client-side audio. No simulation/RNG dependencies.
 import { ABILITY_EFFECTS } from './ability-cards.js';
 
 export const AUDIO_DEFAULTS=Object.freeze({muted:false,master:.65,combat:.85,ui:.45,music:.25});
 const STORAGE_KEY='ros2-audio-v1'; // migrate old preferences via normalizeAudioSettings
-export const MUSIC_TRACK='music_nightfall';
-const family=(files,priority,gain=1,variation=.055,limit=2)=>({files,priority,gain,variation,limit});
+export const MUSIC_TRACKS=Object.freeze({
+  draft:Object.freeze([{file:'01_Lanterns_of_the_Vale',seconds:240/7},{file:'03_Moonlit_Sanctuary',seconds:40}]),
+  battle:Object.freeze([{file:'02_Ashen_Citadel',seconds:38.4},{file:'04_Embers_of_Resolve',seconds:320/9}])
+});
+const allMusic=Object.values(MUSIC_TRACKS).flat();
+const family=(files,priority,gain=1,variation=.02,limit=2)=>({files,priority,gain,variation,limit});
 export const SOUND_BANK=Object.freeze({
-  sword:family(['sword_1','sword_2','sword_3'],3,.80),
-  swing:family(['swing_1','swing_2'],1,.48,.10,1),
-  arrow:family(['arrow'],1,.56,.08,1),
-  blunt:family(['blunt'],3,.82),
-  block:family(['block'],4,.83),
-  critical:family(['critical','critical_2','critical_3'],8,.98,.025,1),
-  dodge:family(['dodge'],4,.75),
-  miss:family(['miss'],2,.60,.07,1),
-  magic_hit:family(['magic_hit'],3,.82),
-  fireball:family(['fireball'],8,.98,.02,1),
-  warhorn:family(['warhorn'],8,.95,.015,1),
-  ward:family(['ward'],8,.93,.015,1),
-  spellbreak:family(['spellbreak'],8,.95,.02,1),
-  plague:family(['plague'],8,.95,.02,1),
-  poison_tick:family(['poison_tick'],2,.62,.08,1),
-  heal:family(['heal'],5,.83,.025,1),
-  cast:family(['cast'],2,.65,.05,1),
-  buff:family(['buff'],6,.85,.025,1),
-  debuff:family(['debuff'],6,.82,.025,1),
-  control:family(['control'],5,.8,.04,1),
-  interrupt:family(['interrupt'],6,.85,.04,1),
-  ko:family(['ko'],7,.87,.04,1),
-  revive:family(['revive'],8,.95,.02,1),
-  electric:family(['electric'],4,.80,.06,1),
-  // Each champion has a distinctive non-verbal ritual voice.
-  ...Object.fromEntries(['warrior','barbarian','rogue','cleric','mage','paladin','archer','monk','necromancer','mystic','shinobi','electromancer'].map(id=>['voice_'+id,family(['voice_'+id],6,.79,.018,1)])),
+  sword:family(['C1_Cloth_and_blade','C2_Weighted_slash','C3_Blade_and_leather'],3,.85,.045),
+  blunt:family(['C2_Weighted_slash','C3_Blade_and_leather'],3,.83,.045),
+  block:family(['C5_Shield_catch'],4,.88),
+  critical:family(['C7_Critical_shock'],8,1,.01,2),
+  magic_hit:family(['C9_Preferred_magic_impact'],3,.82),
+  fireball:family(['C9_Preferred_magic_impact'],8,.98,.01,1),
+  poison_tick:family(['C9_Preferred_magic_impact'],2,.52,.055,1),
+  cast:family(['D1_Arcane_touch','D2_Arcane_gesture'],3,.80,.02,1),
+  buff:family(['D3_Minor_blessing'],5,.87,.02,1),
+  team_buff:family(['D4_Team_protection'],6,.96,.01,1),
+  heal:family(['D5_Restorative_touch'],5,.87,.02,1),
+  team_heal:family(['D6_Restorative_aura'],6,.96,.01,1),
+  debuff:family(['D7_Hex'],6,.85,.02,1),
+  control:family(['D8_Binding'],5,.82,.02,1),
+  utility:family(['D9_Tactical_touch'],4,.80,.02,1),
+  interrupt:family(['D10_Dispel'],6,.82,.02,1),
+  revive:family(['D11_Major_resolution'],8,.96,.01,1),
   ui_select:family(['ui_select'],0,.65,.04,1)
 });
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -47,11 +42,11 @@ export class CombatAudio {
   constructor({storage=safeStorage(),contextFactory=defaultContext,fetcher=globalThis.fetch?.bind(globalThis),random=Math.random,maxVoices=8}={}){
     this.storage=storage;this.contextFactory=contextFactory;this.fetcher=fetcher;this.random=random;this.maxVoices=maxVoices;
     this.settings=readSettings(storage);this.bytes=new Map();this.buffers=new Map();this.voices=new Set();this.lastPlayed=new Map();
-    this.lastFile=new Map();this.generation=0;this.ctx=null;this.musicSource=null;this.decoding=false;this.ready=Promise.resolve();
+    this.lastFile=new Map();this.generation=0;this.ctx=null;this.musicSource=null;this.musicMode='draft';this.musicIndex=0;this.decoding=false;this.ready=Promise.resolve();
   }
   preload(){
     if(!this.fetcher)return;
-    for(const name of new Set([...Object.values(SOUND_BANK).flatMap(s=>s.files),MUSIC_TRACK])){
+    for(const name of new Set([...Object.values(SOUND_BANK).flatMap(s=>s.files),...allMusic.map(t=>t.file)])){
       if(this.bytes.has(name))continue;
       // Fetch early, decode only after a user gesture creates the audio context.
       this.bytes.set(name,Promise.resolve().then(()=>this.fetcher(assetURL(name))).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null));
@@ -73,8 +68,8 @@ export class CombatAudio {
       if(!this.decoding){
         this.decoding=true;this.preload();
         this.ready=Promise.all([...this.bytes].map(([name,promise])=>
-          promise.then(bytes=>bytes?this.ctx.decodeAudioData(bytes.slice(0)):null).then(buffer=>{if(buffer){this.buffers.set(name,buffer);if(name===MUSIC_TRACK)this.startMusic();}}).catch(()=>{})
-        ));
+          promise.then(bytes=>bytes?this.ctx.decodeAudioData(bytes.slice(0)):null).then(buffer=>{if(buffer){this.buffers.set(name,buffer);if(allMusic.some(t=>t.file===name))this.startMusic();}}).catch(()=>{})
+        )).then(()=>{this.musicDecoded=true;this.startMusic();});
       }
       this.startMusic();
     }catch{this.ctx=null;this.musicSource=null;} // Unsupported or blocked audio must never stop a replay.
@@ -92,20 +87,34 @@ export class CombatAudio {
     try{this.applyGains();this.startMusic();}catch{}
     return {...this.settings};
   }
+  setMusicMode(mode){
+    if(!MUSIC_TRACKS[mode]||mode===this.musicMode)return;
+    this.musicMode=mode;this.musicIndex=0;
+    const old=this.musicSource;this.musicSource=null;
+    if(old){try{old.stop();}catch{}}
+    this.startMusic();
+  }
   startMusic(){
-    // The soundtrack is its own looping source, independent of the combat
-    // voice budget, match resets, replay speed, or asynchronous replay work.
+    // Rotate through the two approved compositions for this scene, one source
+    // at a time. Music never uses the combat voice budget or replay timing.
     try{
-      const ctx=this.ctx,buffer=this.buffers.get(MUSIC_TRACK);
-      if(this.musicSource||!buffer||!ctx||ctx.state!=='running'||this.settings.muted||!this.settings.master||!this.settings.music)return false;
+      const ctx=this.ctx,tracks=MUSIC_TRACKS[this.musicMode];
+      if(this.musicSource||!ctx||ctx.state!=='running'||this.settings.muted||!this.settings.master||!this.settings.music)return false;
+      // Wait for the selected track instead of skipping it when decoding is
+      // still in flight. On failed loads, fall back to any available track.
+      let index=this.musicIndex,track=tracks[index],buffer=this.buffers.get(track.file);
+      if(!buffer&&this.musicDecoded){index=tracks.findIndex(t=>this.buffers.has(t.file));if(index<0)return false;track=tracks[index];buffer=this.buffers.get(track.file);}
+      if(!buffer)return false;
       const source=ctx.createBufferSource();
-      source.buffer=buffer;source.loop=true;source.connect(this.musicGain);
-      // The track is exactly 48 seconds before MP3 encoding. Trim trailing
-      // decoder padding only when present, otherwise play the whole buffer.
-      if(buffer.duration>=48&&buffer.duration<48.1)source.loopEnd=48;
-      source.onended=()=>{if(this.musicSource===source)this.musicSource=null;try{source.disconnect();}catch{}};
+      source.buffer=buffer;source.loop=false;source.connect(this.musicGain);
+      source.onended=()=>{
+        try{source.disconnect();}catch{}
+        if(this.musicSource!==source)return;
+        this.musicSource=null;this.musicIndex=(index+1)%tracks.length;this.startMusic();
+      };
       this.musicSource=source;
-      try{source.start();}catch{source.onended();return false;}
+      try{source.start(0,0,Math.min(buffer.duration,track.seconds));}
+      catch{this.musicSource=null;source.disconnect();return false;}
       return true;
     }catch{return false;}
   }
@@ -162,16 +171,19 @@ const idOf=(command,context)=>String(command.payload?.abilityId??command.payload
 const positive=p=>Number(p.amount??0)>0;
 const b=(x)=>Number.isFinite(x)?clamp((x-425)/425*.65,-.65,.65):0;
 const cue=(key,x,gain=1,feedback=false)=>({key,pan:b(x),gain,feedback});
-const SIGNATURES={WARHORN:'warhorn',ARCANE_WARD:'ward',MENTAL_BREAKDOWN:'spellbreak',PLAGUE:'plague'};
 const HARD_STATUS=new Set(['stun','silence','taunt','berserk','root','suppression','spellbreak','blind']);
-
 function castCue(ability,context){
-  const key=SIGNATURES[ability];if(key)return cue(key,context.wide?425:context.actorX);
-  const voice='voice_'+String(context.actorClass??'').toLowerCase();
-  if(SOUND_BANK[voice])return cue(voice,context.wide?425:context.actorX);
-  const type=ABILITY_EFFECTS[ability]?.[0];
-  const kind=type==='buff'||type==='cleanse'?'buff':type==='debuff'?'debuff':type==='control'||type==='hardControl'?'control':'cast';
-  return cue(kind,context.wide?425:context.actorX);
+  const x=context.wide?425:context.actorX;
+  const effects=ABILITY_EFFECTS[ability]??[];
+  const type=effects[0];
+  const key=ability==='RESURRECTION'?'revive':
+    type==='cleanse'||ability==='DISPEL'?'interrupt':
+    type==='buff'?(context.wide?'team_buff':'buff'):
+    type==='heal'?(context.wide?'team_heal':'heal'):
+    type==='debuff'?'debuff':
+    type==='control'||type==='hardControl'?'control':
+    type==='utility'?'utility':'cast';
+  return cue(key,x);
 }
 
 /** Pure audio mapping from one presentation command. Never consumes gameplay RNG. */
@@ -186,20 +198,20 @@ export function combatAudioCues(command,context={}){
       .sort((a,b)=>SOUND_BANK[b.key].priority-SOUND_BANK[a.key].priority).slice(0,1);
   }
   switch(type){
-    case 'ATTACK_CUE':return [cue(context.actorClass==='Archer'?'arrow':'swing',actor,.8)];
+    case 'ATTACK_CUE':return []; // Approved contact only; no old pre-hit whooshes.
     case 'DAMAGE_FEEDBACK':{
       if(!positive(p))return [];
       if(p.critical===true)return [cue('critical',target,1,true)];
       if(ability==='FIREBALL')return []; // explosion plays on the actual VFX impact, including empty areas
       const damage=String(p.damageType??'PHYSICAL').toUpperCase();
-      const key=damage==='POISON'||damage==='BLEED'?'poison_tick':damage==='MAGICAL'?(ability==='ELECTRO_ATTACK'||ability==='CHAIN_LIGHTNING'?'electric':'magic_hit'):
+      const key=damage==='POISON'||damage==='BLEED'?'poison_tick':damage==='MAGICAL'?'magic_hit':
         ['Monk','Cleric','Barbarian'].includes(context.actorClass)?'blunt':'sword';
       return [cue(key,target,p.proc===true?.78:1,true)];
     }
-    case 'HEAL_FEEDBACK':return positive(p)?[cue('heal',target,.9,true)]:[];
+    case 'HEAL_FEEDBACK':return positive(p)&&!(context.rootId&&ABILITY_EFFECTS[ability]?.[0]==='heal')?[cue(context.wide?'team_heal':'heal',context.wide?425:target,.9,true)]:[];
     case 'BLOCK_FEEDBACK':return [cue(String(p.reason??'').toUpperCase()==='STATUS_RESIST'?'interrupt':'block',target,.85,true)];
-    case 'DODGE_FEEDBACK':return [cue('dodge',target,.9,true)];
-    case 'MISS_FEEDBACK':return [cue('miss',target,.7,true)];
+    case 'DODGE_FEEDBACK':return [];
+    case 'MISS_FEEDBACK':return [];
     case 'CAST_COMPLETE':return p.resolutionCount===2||p.spellbroken?[]:[castCue(ability,context)];
     case 'SPELL_RESOLUTION':return p.spellbroken?[cue('interrupt',actor,.85)]:[castCue(ability,context)];
     case 'CAST_INTERRUPT':case 'CAST_FIZZLE':return [cue('interrupt',actor,.9)];
@@ -208,10 +220,10 @@ export function combatAudioCues(command,context={}){
     case 'STATUS_FEEDBACK':
       // Status expiry/ticks and every recipient of a team buff stay silent.
       // Only an actual hard control application gets a short extra cue.
-      if(p.eventType==='STATUS_APPLY'&&HARD_STATUS.has(String(p.key??'').toLowerCase())&&ability!=='MENTAL_BREAKDOWN')return [cue('control',target,.63,true)];
+      if(p.eventType==='STATUS_APPLY'&&HARD_STATUS.has(String(p.key??'').toLowerCase())&&!['control','hardControl'].includes(ABILITY_EFFECTS[ability]?.[0]))return [cue('control',target,.63,true)];
       return [];
-    case 'KO_FEEDBACK':return [cue('ko',target)];
-    case 'RESURRECT_FEEDBACK':return [cue('revive',target)];
+    case 'KO_FEEDBACK':return []; // No additional grunt on a noncritical KO.
+    case 'RESURRECT_FEEDBACK':return ability==='RESURRECTION'&&context.rootId?[]:[cue('revive',target)];
     default:return [];
   }
 }

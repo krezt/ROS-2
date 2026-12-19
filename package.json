@@ -1,9 +1,9 @@
 {
   "name": "ros2-simulation-core",
-  "version": "0.25.44-stage25ar-streamlined-draft",
+  "version": "0.25.45-stage25as-fantasy-audio-kiting",
   "private": true,
   "type": "module",
-  "description": "Realm of Shinobi 2.0 — Stage 25AR streamlined draft and eerie soundscape (English / Canadian French)",
+  "description": "Realm of Shinobi 2.0 — Stage 25AS fantasy audio and ranged kiting (English / Canadian French)",
   "scripts": {
     "test": "node --test",
     "demo": "node demo/stage23-demo.js",

@@ -647,10 +647,11 @@ function emitKiteMove(simulation, runtime, targetId, cycle, result, { parentEven
       targetDistanceBefore: result.threatDistanceBefore,
       targetDistanceAfter: result.threatDistanceAfter,
       directRetreat: result.directRetreat,
+      escapeMode:result.escapeMode??null,
       tieBroken: result.tieBroken
     }
   });
-  simulation.trace.record('THROWING_DAGGER_KITE_MOVE', {
+  simulation.trace.record(actor.archetypeId==='Archer'?'ARCHER_KITE_MOVE':'THROWING_DAGGER_KITE_MOVE', {
     cycle,
     actorId: actor.unitId,
     targetId,
@@ -661,6 +662,7 @@ function emitKiteMove(simulation, runtime, targetId, cycle, result, { parentEven
     distanceBefore: result.threatDistanceBefore,
     distanceAfter: result.threatDistanceAfter,
     directRetreat: result.directRetreat,
+    escapeMode:result.escapeMode??null,
     tieBroken: result.tieBroken,
     eventId: event.eventId
   });
@@ -672,16 +674,16 @@ function maybeThrowingDaggerKite(simulation, runtime, targetId, cycle, { parentE
   const throwingDagger = isThrowingDaggerWeapon(actor);
   if (!throwingDagger && !basicUsesOrdinaryKite(simulation, runtime.actorId)) return { moved: false, result: null, moveEvent: null };
   const styleRange = styleAttackRangeOverride(simulation, runtime.actorId);
-  if (!throwingDagger && Number.isFinite(styleRange)) {
+  if (!throwingDagger) {
     const target = simulation.state.units[targetId];
-    if (target && manhattanDistance(actor.position, target.position) >= styleRange) {
+    if (target && manhattanDistance(actor.position, target.position) >= (Number.isFinite(styleRange)?styleRange:actor.weapon.weaponRange)) {
       return { moved: false, result: Object.freeze({ result: 'MAX_STYLE_RANGE' }), moveEvent: null };
     }
   }
-  const retreat = advanceThreatRetreatOneStep(simulation.state, actor.unitId, targetId, { rng: simulation.rng, range:Number.isFinite(styleRange)?styleRange:null });
+  const retreat = advanceThreatRetreatOneStep(simulation.state, actor.unitId, targetId, { rng: simulation.rng, range:Number.isFinite(styleRange)?styleRange:null,escapeState:runtime.metadata });
   runtime.metadata.lastKiteResult = retreat.result;
   if (retreat.result !== KITE_RESULT.MOVE) return { moved: false, result: retreat, moveEvent: null };
-  const moveEvent = emitKiteMove(simulation, runtime, targetId, cycle, retreat, { parentEventId, movementReason });
+  const moveEvent = emitKiteMove(simulation, runtime, targetId, cycle, retreat, { parentEventId, movementReason:throwingDagger?movementReason:movementReason.replace("THROWING_DAGGER","ARCHER") });
   return { moved: true, result: retreat, moveEvent };
 }
 
@@ -720,7 +722,7 @@ export function runtimeHasMeaningfulRangeMaintenance(simulation, runtime) {
   if (actor.lifeState !== LIFE_STATE.ALIVE || target.lifeState !== LIFE_STATE.ALIVE) return false;
   if (actor.resources.attacksRemaining <= 0 || actor.resources.movementRemaining <= 0) return false;
   if (!isWithinWeaponRange(actor, target)) return false;
-  if ((isThrowingDaggerWeapon(actor) || basicUsesOrdinaryKite(simulation, runtime.actorId)) && hasLegalThreatRetreatStep(simulation.state, actor.unitId, target.unitId)) return true;
+  if ((isThrowingDaggerWeapon(actor) || basicUsesOrdinaryKite(simulation, runtime.actorId)) && hasLegalThreatRetreatStep(simulation.state, actor.unitId, target.unitId,{range:styleAttackRangeOverride(simulation,runtime.actorId),escapeGoal:runtime.metadata.kiteEscapeGoal})) return true;
   if (actor.weapon.mode !== 'MELEE') return false;
   return hasBeneficialRangeMaintenanceStep(simulation.state, actor.unitId, target.unitId);
 }
@@ -860,7 +862,7 @@ export function advanceBasicCombatRuntime(simulation, actorId, {
       const attack = resolveBasicAttack(simulation, actorId, attackTargetId, {
         cycle,
         parentEventId: kite.moveEvent?.eventId ?? preRetreat.moveEvent?.eventId ?? runtime.metadata.actionStartEventId ?? null,
-        attackReason: kite.moved ? 'THROWING_DAGGER_KITE_AND_ATTACK' : 'ORDINARY',
+        attackReason: kite.moved ? (isThrowingDaggerWeapon(actor)?'THROWING_DAGGER_KITE_AND_ATTACK':'ARCHER_KITE_AND_ATTACK') : 'ORDINARY',
         rangeOverride: styleAttackRangeOverride(simulation, actorId)
       });
       if (actor.resources.attacksRemaining <= 0) markRuntimeTerminal(simulation, runtime, ACTION_RUNTIME_STATE.COMPLETED, 'ATTACKS_EXHAUSTED');

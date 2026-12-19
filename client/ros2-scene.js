@@ -186,6 +186,7 @@ export class RosBattleScene extends Phaser.Scene {
 
   cleanupMatchState({clearBattlefield=true,clearCombatLog=false,dispatchReset=true}={}){
     this.combatAudio?.stopAll();
+    this.combatAudio?.setMusicMode('draft');
     if(this.timerHandle){clearInterval(this.timerHandle);this.timerHandle=null;}
     this.setWaitingForOpponent(false);
     this.networkRoundResult=null;this.spectatorPendingRoundPackage=null;this.busy=false;this.session=null;this.pendingAbility=null;this.selectedActorId=null;this.inspectedUnitId=null;
@@ -212,6 +213,7 @@ export class RosBattleScene extends Phaser.Scene {
   }
 
   finalizeCompletedMatch(){
+    this.combatAudio?.setMusicMode('draft');
     if(this.timerHandle){clearInterval(this.timerHandle);this.timerHandle=null;}
     this.busy=false;this.pendingAbility=null;this.selectedActorId=null;this.session=null;this.clearPreview();this.setWaitingForOpponent(false);
     const count=document.getElementById('assignedCount');if(count)count.textContent='0 / 0';
@@ -285,6 +287,7 @@ export class RosBattleScene extends Phaser.Scene {
     this.mode='SINGLE_PLAYER';this.timeoutsRemaining=3;this.setWaitingForOpponent(false);this.setReplaySpeed(this.replaySpeed,{locked:false,notify:false});
     const {teamA,teamB}=this.singlePlayerTeams;
     const state=createTeamBattleState({teamA,teamB,matchId:`STAGE25A-LOCAL-${teamA.length}V${teamB.length}`});
+    this.combatAudio?.setMusicMode('battle');
     this.match=new LocalSinglePlayerMatch({state,aiDifficulty:'TACTICAL'});
     this.resetMatchStats(this.match.state);
     this.loadState(this.match.state);
@@ -309,6 +312,7 @@ export class RosBattleScene extends Phaser.Scene {
     const check=validatePlaytestTeams(teamA,teamB,ROSTER_IDS);
     if(!check.ok)throw new Error(check.error);
     this.stateView=createTeamBattleState({teamA:check.teamA,teamB:check.teamB,matchId});
+    this.combatAudio?.setMusicMode('battle');
     this.resetMatchStats(this.stateView);
     this.loadState(this.stateView);this.newSelectionSession();
     this.log(`${check.teamSize}v${check.teamSize} match started — you are Side ${side}.`,'system',{visibility:'concise'});
@@ -333,6 +337,7 @@ export class RosBattleScene extends Phaser.Scene {
       if(state.outcome.status==='COMPLETE')break;
       advanceClosedRound(result.sim);state=cloneBattleState(result.sim.state);
     }
+    this.combatAudio?.setMusicMode(state.outcome.status==='COMPLETE'?'draft':'battle');
     this.stateView=state;this.spectatorPendingRoundPackage=pendingRoundPackage??null;
     this.loadState(this.stateView);this.session=null;this.busy=true;this.emitSelectionUi();this.updateTimeControl();
     const rounds=history.length;

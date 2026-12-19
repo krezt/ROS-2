@@ -140,12 +140,13 @@ export function resolveCounterReaction(reaction, { simulation, cycle }) {
     movementEvents.push(moveEvent.eventId);
   }
 
+  const escapeState=Object.values(simulation.runtimes).find(r=>r.actorId===defender.unitId)?.metadata??{};
   const maxSteps = (isRooted(defender) || stunned) ? 0 : Math.min(defender.weapon.counterMoveMax, defender.resources.movementRemaining);
   for (let i = 0; i < maxSteps; i += 1) {
     if (!isWithinWeaponRange(defender, aggressor)) break;
     const throwingDagger = defender.weapon.behavior === WEAPON_BEHAVIOR.THROWING_DAGGER;
     const move = throwingDagger
-      ? advanceThreatRetreatOneStep(simulation.state, defender.unitId, aggressor.unitId, { rng: simulation.rng })
+      ? advanceThreatRetreatOneStep(simulation.state, defender.unitId, aggressor.unitId, { rng: simulation.rng, escapeState })
       : advanceCounterEscapeOneStep(simulation.state, defender.unitId, aggressor.unitId, { rng: simulation.rng });
     const moved = throwingDagger ? move.result === KITE_RESULT.MOVE : move.result === COUNTER_ESCAPE_RESULT.MOVE;
     if (!moved) break;
@@ -167,7 +168,7 @@ export function resolveCounterReaction(reaction, { simulation, cycle }) {
         distanceAfter,
         preferredRange: throwingDagger ? defender.weapon.preferredRange : move.preferredRange,
         directRetreat: throwingDagger ? move.directRetreat : false,
-        escapeMode: throwingDagger ? null : move.escapeMode ?? null,
+        escapeMode: move.escapeMode ?? null,
         escapeQuality: throwingDagger ? null : move.chosenEscapeQuality ?? null,
         tieBroken: move.tieBroken
       }
